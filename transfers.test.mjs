@@ -185,6 +185,22 @@ test('A third seat sees its off-turn draw while observers and hotseat handoffs s
   assert.equal(transfers(roomView(s,0),{},roomView(discard,0),0)[0].count,1);
 });
 
+test('An open room can animate a discarded pair without exposing either pile',()=>{
+  const s=newGame({names:['Anne','Ben'],seed:8});
+  s.active=s.actor=1;s.phase='action';s.pending=[{type:'trade'}];
+  s.players[1].hand=['Merino','Shropshire','Merino','Sheepdog'];
+  const next=structuredClone(s);
+  next.players[1].hand=['Shropshire','Sheepdog'];
+  next.players[1].discard.push('Merino','Merino');
+  const before=roomView(s,0),after=roomView(next,0);
+  before.players[1].hand=s.players[1].hand;
+  after.players[1].hand=next.players[1].hand;
+  assert.deepEqual(after.players[1].discard,[null,null]);
+  const publicMove={player:1};
+  assert.deepEqual(transfers(before,publicMove,after,1)[0].cards,[{index:0,art:'Merino'},{index:2,art:'Merino'}]);
+  assert.equal(transfers(before,publicMove,after,0)[0].cards,undefined);
+});
+
 test('Public first-seat handoff hides private cards even when full state is available',()=>{
   const {s,p}=fixture();
   p.hand=['Merino','Objective1','Ferry'];p.deck=['Objective17'];

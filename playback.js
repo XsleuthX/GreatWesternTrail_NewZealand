@@ -27,9 +27,9 @@ export function teachingMove(before,o,after,result,viewer=0,live=false){
  const seat=o.player??before.actor??before.active;
  return {before,after,seat,viewer,live,option:o,moves,result};
 }
-export function recoverMove(data,after){
+export function recoverMove(data,after,viewer=0){
  if(!data?.before||!data?.option)return null;
- return teachingMove(data.before,data.option,after,describeMove(data.before,data.option,after));
+ return teachingMove(data.before,data.option,after,describeMove(data.before,data.option,after),viewer);
 }
 function plan(s,tip){
  const o=tip?.option;
@@ -202,7 +202,7 @@ function cycle(now){
  frame=requestAnimationFrame(cycle);
  const delta=bound(now-f.lastTime,0,120);f.lastTime=now;
  if(f.paused||f.interrupted||document.hidden)return;
- f.elapsed+=delta*(f.data.live?1.32:1);paint(f);
+ f.elapsed+=delta*(f.slow ? 0.89 : f.data.live?1.32:1);paint(f);
  if(f.elapsed<f.length)return;
  if(f.index+1<f.data.moves.length){
    loadPart(f,f.index+1);return;
@@ -212,10 +212,10 @@ function cycle(now){
  host.querySelector('[data-do=filmPause]')?.remove();
  f.onEnd?.();
 }
-export function playBoard(data,{fast=false,onEnd=null,part=0,stopped=false}={}){
+export function playBoard(data,{fast=false,onEnd=null,part=0,stopped=false,slow=false}={}){
  stopBoard();
  const host=instance();if(!host||!data)return;
- const f=film={data,index:part,fast,onEnd,interrupted:false,paused:false,finished:false};
+ const f=film={data,index:part,fast,onEnd,slow,interrupted:false,paused:false,finished:false};
  loadPart(f,part);
  if(stopped&&f.geometry){f.elapsed=f.length;paint(f);f.finished=true;host.dataset.mode='settled';host.querySelector('[data-do=filmPause]')?.remove()}
  let w=host.clientWidth,h=host.clientHeight;
@@ -243,7 +243,7 @@ export function toggleFilm(){
 }
 export function selectFilmPart(n){
  const f=film;if(!f?.data.moves[n])return;
- playBoard(f.data,{fast:f.fast,onEnd:f.onEnd,part:n});
+ playBoard(f.data,{fast:f.fast,onEnd:f.onEnd,part:n,slow:f.slow});
 }
 export function previewBoard(state,tip,fast){
  const data=plan(state,tip);

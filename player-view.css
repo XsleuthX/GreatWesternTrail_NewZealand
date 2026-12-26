@@ -1,0 +1,115 @@
+/* The two fixed controls frame a horizontally scrollable set of seats. */
+#seats{
+  min-width:0;display:flex;align-items:center;gap:clamp(6px,1vw,16px);padding:0 clamp(8px,1.5vw,24px);
+  background:linear-gradient(180deg,#16392f,#194334);border-bottom:1px solid #d7bb785c;
+  color:var(--paper);z-index:2;font-size:13px;line-height:1.12;
+}
+.pv-scroll{display:flex;min-width:0;flex:1;gap:5px;overflow-x:auto;overscroll-behavior-x:contain;padding:4px 1px;scrollbar-width:none}
+.pv-scroll::-webkit-scrollbar{display:none}
+.pv-all,.pv-follow,.pv-seat{flex:none;height:37px;gap:7px;border-radius:7px;padding:0 10px;white-space:nowrap}
+.pv-all{color:var(--gold)}
+.pv-follow{border:1px solid #bcd4bb61;color:#eee8d2}
+.pv-follow[aria-pressed=true]{color:#ffdd94;background:#315d49;border-color:#f1ca78b3}
+.pv-all:hover,.pv-follow:hover,.pv-seat:hover{background:#46725d}
+.pv-seat{flex:1 0 132px;max-width:222px;justify-content:flex-start;background:#ffffff0c;border:1px solid transparent}
+.pv-seat:focus-visible{outline-offset:-2px}
+.pv-label{flex:1;min-width:0;text-align:left}
+.pv-name,.pv-person strong,.pv-person small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pv-meta{display:flex;align-items:center;gap:3px;margin-top:2px;font-size:10px;color:#d4dfce;font-variant-numeric:tabular-nums}
+.pv-meta .ic{height:11px;width:11px;margin-left:3px;color:#f8d495}
+.pv-meta .ic:first-child{margin-left:0}
+.pv-turn,.pv-eye{display:inline-flex;flex:none;align-items:center;gap:4px;font-weight:700;font-size:11px;border-radius:4px;padding:3px 5px;line-height:1.1}
+.pv-turn{background:#ffda88;color:#573c16}
+.pv-acting{border-color:#e6bf71}
+.pv-seat[aria-pressed=true]{background:var(--paper);color:var(--deep)}
+.pv-seat[aria-pressed=true] .pv-meta,.pv-seat[aria-pressed=true] .pv-meta .ic{color:#465f50}
+.pv-seat>.ic,.pv-eye .ic,.pv-actions .ic{width:16px;height:16px}
+.pv-seat .pawn,.pv-person .pawn{display:inline-block;flex:none;transform:scale(.83);filter:drop-shadow(0 0 1px #071d18cc)}
+
+/* Each overview row puts the same illustrated tray beside its player's board. */
+.sheet.wide.players-sheet{width:min(1170px,96vw)}
+.players-sheet .paperbody{padding:14px 18px 20px}
+.players-sheet .pv-hint{display:flex;gap:9px;align-items:center;font-size:14px;margin:0 0 13px;color:#385543}
+.pv-list{display:grid;gap:12px}
+.pv-player{
+  display:grid;grid-template-columns:340px minmax(0,1fr);min-width:0;
+  border-radius:11px;overflow:hidden;border:1px solid #d6c7a8;
+  background:#fffaf0;box-shadow:0 2px 4px #64380d10;
+}
+.pv-viewed{border-color:#29624b;box-shadow:0 0 0 1px #29624b}
+.pv-summary{display:grid;align-content:center;gap:6px;padding:10px 12px;border-left:6px solid var(--colour)}
+.pv-person,.pv-tokens,.pv-workers,.pv-actions{display:flex;align-items:center;gap:6px;min-width:0}
+.pv-person{gap:9px;margin-bottom:1px}
+.pv-person>div{min-width:0;flex:1}
+.pv-person strong{font:600 19px/1.15 var(--serif);letter-spacing:-.02em}
+.pv-person small{color:#54604d;font-size:12px}
+.pv-eye{color:var(--pine);background:#dceadb}
+.pv-tokens,.pv-workers{justify-content:space-between;gap:1px}
+.pv-tokens{border-block:1px solid #ddceb082;padding:2px 0}
+.pv-tokens button,.pv-workers button{border-radius:5px;gap:4px;font-size:13px;padding:4px;min-height:29px}
+.pv-tokens button:hover,.pv-workers button:hover{background:#e8e6cf}
+.pv-tokens .ic{width:17px;height:17px;color:#486656}
+.pv-tokens [data-do="learn:gold"] .ic,.pv-tokens [data-do="learn:money"] .ic{color:#925417;fill:#ffdf91}
+.pv-tokens [data-do="learn:cert"] .ic{color:#814876}
+.pv-workers button{font-size:10px;padding:3px 0;line-height:1.1}
+.pv-workers img{border-radius:5px;width:22px;height:27px;object-fit:cover;box-shadow:0 1px 2px #4e37155e}
+.pv-track{display:flex;gap:2px;margin-top:4px;justify-content:center}
+.pv-track i{width:6px;height:6px;border-radius:50%;background:#e2d6bc}
+.pv-track .pv-hired{background:#2e7255}
+.pv-actions button{flex:1;gap:6px;font-size:13px;line-height:1.15;color:var(--pine);background:#fff6df;border:1px solid #cfbe98;border-radius:6px;min-height:33px}
+.pv-actions button:last-child{color:var(--paper);background:#286149;border-color:#286149}
+.pv-actions button:hover{box-shadow:inset 0 0 0 2px #e3b369}
+.pv-hand{display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:6px;padding:13px 14px;background:linear-gradient(145deg,#224e40,#13392d)}
+.pv-hand .card,.pv-back{flex:1 1 calc(100% / var(--pv-count) - 6px);min-width:84px;max-width:118px;height:137px}
+.pv-hand .card strong{white-space:normal;overflow-wrap:normal;font-size:13px}
+.pv-hand .card.long strong{font-size:11px}
+.pv-hand .card img,.pv-hand .miniart{min-height:0}
+.pv-hand .card:hover{transform:translateY(-3px)}
+.pv-back{display:grid;place-items:center;color:#ffdc92;border:3px double #dcc78a;background:#295741;border-radius:7px}
+.pv-empty{font:italic 17px var(--serif);margin:auto;color:#fff6df}
+
+@media(max-width:980px){
+  .pv-all,.pv-follow,.pv-seat{padding:0 7px;gap:5px}
+  .pv-seat{flex-basis:123px}
+  .players-sheet .paperbody{padding:12px}
+  .pv-player{grid-template-columns:320px minmax(0,1fr)}
+  .pv-summary{padding:9px}
+  .pv-hand{padding:10px;gap:5px}
+  .pv-hand .card,.pv-back{min-width:77px;max-width:107px;height:117px}
+}
+@media(max-width:760px){
+  #seats{font-size:12px}
+  .pv-all,.pv-follow,.pv-seat{height:33px}
+  .pv-seat{flex-basis:118px}
+  .pv-all,.pv-follow{flex-direction:column;gap:0;font-size:10px;padding:0 5px;min-width:36px}
+  .pv-all .ic,.pv-follow .ic{width:17px;height:17px}
+  .pv-long{display:none}
+  .pv-scroll{gap:4px}
+  .pv-seat .pawn{transform:scale(.72)}
+  .pv-turn{font-size:10px;padding:3px 4px}
+  .pv-player{grid-template-columns:minmax(0,1fr)}
+  .pv-summary{padding:9px 12px}
+  .pv-workers button{font-size:11px}
+  .pv-workers img{width:27px;height:29px}
+  .pv-hand{justify-content:center}
+  .pv-hand .card,.pv-back{min-width:78px;max-width:102px}
+  .pv-hand .card strong{font-size:12px}
+  .pv-hand .card.long strong{font-size:10px}
+  .pv-hand .card b{font-size:11px}
+  .pv-hand .card small{font-size:9px}
+}
+@media(max-width:520px){
+  .players-sheet .paperbody{padding:10px}
+  .players-sheet .pv-hint{font-size:13px}
+  .pv-summary{padding:8px}
+  .pv-workers button{flex:1;flex-direction:column;font-size:11px}
+  .pv-workers img{width:42px;height:32px}
+  .pv-hand .card,.pv-back{flex-basis:calc(25% - 4px);min-width:72px;padding:3px;gap:2px;height:110px}
+  .pv-hand:has(>:nth-child(5)):not(:has(>:nth-child(7)))>*{flex-basis:calc(33.33% - 5px)}
+  .pv-actions button{font-size:12px;min-height:36px}
+  .pv-tokens button{font-size:12px;padding:3px;gap:2px}
+  .pv-person strong{font-size:17px}
+}
+@media(max-width:365px){
+  .pv-hand:not(:has(>:nth-child(5)))>*{flex-basis:calc(50% - 5px)}
+}

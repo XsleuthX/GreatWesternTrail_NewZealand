@@ -7,8 +7,8 @@ import {join} from 'node:path';
 import {WebSocket} from 'ws';
 import {createRoomServer} from './server.mjs';
 
-// Two independent connections, using only the same protocol that the web UI sees.
-test('A private online table survives restart and plays through final scoring',{timeout:30000},async t=>{
+// Independent connections use only the same protocol that the web UI sees.
+async function table(t){
   const storage=mkdtempSync(join(tmpdir(),'gwt-nz-'));
   let server,base;
   const sockets=new Set();
@@ -40,6 +40,81 @@ test('A private online table survives restart and plays through final scoring',{
     };
   }
   await start();
+  return {connect,start,stop,base,storage};
+}
+
+test('An open table requires consent, reveals only hands and retains seat permissions after restart',{timeout:15000},async t=>{
+  const {connect,start,stop}=await table(t);
+  const host=await connect(),guest=await connect(),third=await connect();
+  host.send({type:'create',count:3,name:'Riley',openHand:true});
+  const lobby=await host.read(),room=lobby.room;
+  assert.equal(lobby.openHand,true);
+  assert.equal(lobby.state,null);
+  const invitation={type:'join',room,name:'Sam'};
+  for(const wrong of [{},{openHand:true},{acceptOpenHand:'true'}]){
+    guest.send({...invitation,...wrong});
+    assert.deepEqual(await guest.read(),{type:'openHandNotice',room,openHand:true});
+  }
+  guest.send({type:'act',id:'disc:aux2a',revision:lobby.revision});
+  assert.equal((await guest.read()).type,'error');
+  guest.send({...invitation,acceptOpenHand:true});
+  const waiting=await Promise.all([host.read(),guest.read()]);
+  for(const snapshot of waiting){
+    assert.equal(snapshot.openHand,true);
+    assert.equal(snapshot.state,null);
+    assert.equal(snapshot.revision,lobby.revision+1);
+    assert.deepEqual(snapshot.names,['Riley','Sam']);
+  }
+  third.send({type:'join',room,name:'Ash'});
+  assert.equal((await third.read()).type,'openHandNotice');
+  third.send({type:'join',room,name:'Ash',acceptOpenHand:true,openHand:false});
+  const all=clients=>Promise.all(clients.map(client=>client.read()));
+  const members=[host,guest,third];
+  const initial=await all(members);
+  const verify=views=>{
+    for(const [i,msg] of views.entries()){
+      assert.equal(msg.seat,i);
+      assert.equal(msg.openHand,true);
+      for(const p of msg.state.players){
+        assert.deepEqual(p.hand,views[p.id].state.players[p.id].hand);
+        assert.ok(p.hand.every(Boolean));
+        assert.ok(p.deck.length>0&&p.deck.every(card=>card===null));
+        if(p.id!==i)assert.ok(p.discard.every(card=>card===null));
+      }
+      for(const key of ['seed','bagA','bagB','objectiveDeck','sheepStack'])assert.ok(!(key in msg.state));
+    }
+  };
+  verify(initial);
+  assert.deepEqual(initial[0].state.players.map(p=>p.hand.length),[4,5,6]);
+  let current=initial;
+  async function play(i,id){
+    assert.ok(current[i].options.some(o=>o.id===id),id);
+    members[i].send({type:'act',revision:current[i].revision,id,openHand:false});
+    current=await all(members);
+    verify(current);
+  }
+  const reject=async(client,revision,seat,id)=>{
+    client.send({type:'act',revision,seat,id});
+    assert.equal((await client.read()).type,'error');
+  };
+  await reject(guest,current[1].revision,0,'disc:aux2a');
+  await play(0,'disc:aux2a');
+  await play(0,'start:A');
+  await play(0,'endTurn');
+  const discard=current[1].options.find(o=>o.id.startsWith('discard:')).id;
+  await reject(host,current[0].revision,1,discard);
+  await play(1,discard);
+  assert.ok(current[1].state.players[1].discard[0]);
+  assert.deepEqual(current[0].state.players[1].discard,[null]);
+  await stop();await start();
+  const resumed=await Promise.all(initial.map(()=>connect()));
+  resumed.forEach((client,i)=>client.send({type:'resume',room,token:initial[i].token,openHand:false}));
+  assert.deepEqual(await all(resumed),current);
+  await reject(resumed[2],current[2].revision,1,'disc:aux2a');
+});
+
+test('A private online table survives restart and plays through final scoring',{timeout:30000},async t=>{
+  const {connect,start,stop,base,storage}=await table(t);
   const first=await connect(),second=await connect();
   first.send({type:'create',name:'Pia',count:2,shuffle:false});
   const lobby=await first.read();
@@ -47,13 +122,14 @@ test('A private online table survives restart and plays through final scoring',{
   assert.equal(lobby.seat,0);
   assert.match(lobby.room,/^[A-Z2-9]{6}$/);
   const room=lobby.room;
-  second.send({type:'join',name:'Morgan',room:room.toLowerCase()});
+  second.send({type:'join',name:'Morgan',room:room.toLowerCase(),openHand:true,acceptOpenHand:true});
   const initial=await Promise.all([first.read(),second.read()]);
   assert.notEqual(initial[0].token,initial[1].token);
   assert.equal(initial[0].token,lobby.token);
   assert.equal((await fetch('http://'+base+'/.rooms/'+room+'.json')).status,404);
   const saved=readFileSync(join(storage,room+'.json'),'utf8');
   for(const [i,msg] of initial.entries()){
+    assert.equal(msg.openHand,false);
     assert.equal(msg.seat,i);
     assert.equal(msg.scores,null);
     assert.equal(saved.includes(msg.token),false);

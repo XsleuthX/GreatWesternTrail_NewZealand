@@ -16,12 +16,22 @@ Choose **Learn to play · Tutorial**. The first five turns show how an early dec
 - Open **Why this move?** to see the reasoning. Use the tutorial notebook to review your decisions, revisit lessons or try three optional practice questions.
 - On Rowan’s turn choose **Watch first action** and **Show next action**. Read the cost, reward and reason for each move. Choose **Watch automatically** to play at reading speed. Each turn ends with a recap you can reopen from the notebook. The tutorial autosaves each decision.
 - **Pause** hides suggestions. **Resume** brings them back. Your tutorial has its own autosave, separate from regular play.
-- Open Rowan’s recap and select **Replay pieces** beside any recorded transfer. Cards drawn into Rowan’s hand stay face down. Public purchases show the breed, price and remaining supply.
+- Open Rowan’s recap and select **Replay pieces** beside any recorded transfer. Rowan’s draws stay face down unless you chose **Open hands** at the start. Public purchases show the breed, price and remaining supply.
 - The first trip has 34 guided decisions. After the first delivery, compare **Flock breeder**, **Wool merchant**, **Trail builder**, **Overseas trader** and **Pathfinder**. Each plan shows a scoring example and three practice goals. These goals give no extra points. Choose a plan for suggestions based on the current table, switch in the sidebar or keep exploring. The final tally compares your scoring with Rowan’s.
 
 ## Other ways to play
 
-**Play against the computer** uses Rowan, a practice opponent taking ordinary two-player turns. **Pass and play** supports two to four people on the same screen and conceals hands between turns. The browser remembers the most recent regular local game in this profile. Choose **Continue** to resume.
+Choose **Play or watch · 1–4 AIs**. Play against one, two or three computer opponents. Selecting four starts a spectator game with Rowan, Hazel, Finn and Bea occupying all four seats. They use the same decision rules and each sees only its own hand when choosing a move.
+
+- **Normal** plays automatically. **Slow** allows at least five seconds to read each result after its animation ends. **Step by step** waits for **Next action**, including after the last action of a turn. Change pace during an AI turn or in the game menu.
+- **Pause** holds the next decision. **Finish turn** fast-forwards the current AI only. Open the turn history to revisit recent transfers.
+- **Pass and play** supports two to four people on the same screen. Private tables conceal the incoming hand until the next player confirms. Choose **Continue** to resume a saved game or spectator match.
+
+## Open hands
+
+Select **Open hands** when starting a tutorial, practice game, pass-and-play game or online room. It starts selected for a four-AI match. Draw piles remain face down. On a shared screen, open tables omit the handoff cover.
+
+Select a name to view that player’s hand, resources and station. The eye marks the player you are viewing. **Turn** marks who can act. Pinning a player pauses automatic AI decisions while you inspect. **Follow turn** switches the view with the active player. Press **Resume** to restart automatic play. **All players** compares hands, workers and tokens side by side. Tap a card or token for its guide, or select **Player board** for the full layout.
 
 Drag to pan, scroll or pinch to zoom, and use the target icon to follow the active player. Hover over a route for a preview. The highlighted numbers show step counts. Select a destination to check the fees and confirm the ride.
 
@@ -30,7 +40,7 @@ Drag to pan, scroll or pinch to zoom, and use the target icon to follow the acti
 - In regular games, the relevant board opens for decisions such as hiring, buying sheep or releasing a disc. Tap a piece to inspect it before committing. **Trail** returns to the map, and the side panel stays available.
 - Watch a transfer between two board close-ups. The highlighted slots show where each piece starts and lands. Select the question mark, either board or a change in the receipt to learn what the piece does. The animation pauses while you read. Use the back arrow to return to the previous explanation.
 - The **Token guide** in the game menu has 27 illustrated entries. Select **Paths to victory** for a comparison based on your own station. These links explain the rules and leave the current move untouched.
-- **Replay pieces** repeats the latest transfer. **Turn history** holds up to 12 recent transfers in the current session. Passing the screen clears earlier replays and conceals the outgoing hand. Room observers see private draws face down.
+- **Replay pieces** repeats the latest transfer. **Turn history** holds up to 12 recent transfers in the current session. Private handoffs clear earlier replays and conceal the outgoing hand. Room observers see private draws face down.
 - The camera follows travel in both the 3D and overhead views. **Stop opening boards automatically** keeps the map visible. This preference is separate from the tutorial setting.
 - **Player board** shows discs, uncovered abilities, workers, gold, certificates and linked storehouses. Select a piece for a hint. A gold outline marks an available choice. Confirm in the information panel to use it.
 - **My tiles & goals** shows requirements, known progress and building supplies. **Flock & table** shows the Pathfinder track and your cards. The draw pile stays face down.
@@ -39,7 +49,9 @@ Drag to pan, scroll or pinch to zoom, and use the target icon to follow the acti
 
 ## Online rooms
 
-The GitHub Pages site runs the tutorial, computer opponent and pass-and-play modes on its own. Two to four remote players need the same running Node room server. Each move is checked by that server. It stores the room and sends each player a view containing their own hand.
+The GitHub Pages site runs the tutorial, computer opponents, spectator and pass-and-play modes on its own. Two to four remote players need the same running Node room server. Each move is checked by that server. Private rooms send each player only their own hand. Open rooms send every current hand to each player. Other players’ discard piles and all draw piles stay masked.
+
+Use the updated room server and browser client for open hands. The host chooses the setting at creation. Guests confirm an open table before they take a seat. A room keeps its original setting when resumed. Rooms created before this option remain private.
 
 The current room server includes the chosen public Foresight B slot in the update for that move. Older servers still work, although a replacement with the same face can make that slot ambiguous for observers.
 
@@ -79,6 +91,7 @@ For the optional Chrome integration tests, install Playwright with `npm install 
 - `lesson.js`, `coach.js` and `tutorial-ui.js` provide the opening, adaptive tips and notebook. The tutorial uses the normal rules.
 - `transfers.js` identifies the pieces and slots that changed. `teaching-table.js` and `playback.js` display those changes from the same components as the interactive boards. `strategy.js` compares legal choices and scoring routes.
 - `board-choice.js` presents the available pieces during a regular turn. `piece-help.js` and `token-guide.js` connect a slot, transfer or receipt with its effects and possible strategies.
+- `player-view.js` renders the seat selector and open table. `observe.js` displays AI decisions and their effects. `practice.js` chooses a legal action for a computer player.
 - `board.js`, `world.js`, `scenery.js` and `table.js` handle the routes and views.
 - `map-art.mjs` and `tile-art.mjs` draw the map and tile designs. The cover and flock portraits are original generated artwork. The build uses only repository artwork.
 - `server.mjs` and `network.js` handle shared rooms. The standalone browser page does not need a server for local modes.

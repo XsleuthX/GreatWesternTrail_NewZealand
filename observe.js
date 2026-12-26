@@ -37,7 +37,7 @@ function caption(event){
  <div class="teachWhy">${icon('sun')}<span>${esc(event.why)}</span></div>
  ${event.insight?`<div class="watchStrategy">${esc(event.insight)}<button data-do="strategy">Compare paths to victory →</button></div>`:''}</div>`;
 }
-export function observePanel(s,lesson,auto,replay=null){
+export function observePanel(s,lesson,auto,replay=null,openHand=false){
  const log=lesson.rowan,steps=log?.events||[],latest=steps[replay??steps.length-1];
  if(replay!==null)return `<header class="watchHead"><div>
    <div class="kicker">Replay · ${replay+1} of ${steps.length}</div><h2>Rowan’s turn ${log.turn}</h2></div></header>
@@ -49,7 +49,7 @@ export function observePanel(s,lesson,auto,replay=null){
  <h2>Rowan’s turn</h2></div>${cmd('help','','book','iconbtn','Player handbook')}</header>
  <div class="watchBody">${banner(latest)}
  ${latest?caption(latest):`<div class="observed"><div class="kicker">Watch and learn</div>
- <h2>Follow Rowan</h2><p>Take one decision at a time. The counters above now show Rowan’s resources. Your flock stays below.</p>
+ <h2>Follow Rowan</h2><p>Take one decision at a time. ${openHand?'Use the eye to see whose hand and resources you are viewing. Follow turn switches them automatically.':'The counters above now show Rowan’s resources. Your flock stays below.'}</p>
  <div class="teachWhy">${icon('eye')}<span>${s.phase==='first'?'Look for the building Rowan starts at and what a new sheep costs.':'Follow the route and watch how each stop changes the next choice.'}</span></div></div>`}
  </div>
  <footer class="watchControls">
@@ -66,6 +66,24 @@ export function turnNotes(log){
  <p class="noteWhy">${esc(event.why)}</p>${event.insight?'<p>'+esc(event.insight)+'</p>':''}
  ${event.replay?cmd('reviewMove:'+i,'Replay pieces','undo','tt-replayLink'):''}</div></li>`).join('')}</ol>${cmd('close','Back to the table','back','outline')}`;
 }
-export function practicePanel(event){
- return (event?`<div class="practiceStep">${emblem(event.icon)}<h3>${esc(event.title)}</h3><p>${esc(event.detail)}</p>${changesHTML(event.changes)}</div>`:'')+cmd('skipBot','Finish computer turn','fast','outline');
+export function pacePicker(pace){
+ return `<div class="pace-picker" role="group" aria-label="AI pace">${[['normal','Normal'],['slow','Slow'],['step','Step by step']].map(([id,label])=>
+   `<button data-do="pace:${id}" aria-pressed="${id===pace}">${label}</button>`).join('')}</div>`;
+}
+export function practicePanel(person,event,pace,paused,review,next,spectator){
+ const manual=pace==='step';
+ const status=paused?'Paused':manual?'Waiting for you':pace==='slow'?'Slow playback':'Automatic';
+ return `<header class="watchHead ai-head"><div><div class="kicker">${spectator?'Spectating':'AI'} · ${status}</div>
+ <h2>${esc(person.name)}${review?' finished':'’s turn'}</h2></div>
+ ${cmd('log','','log','iconbtn','Turn history')}</header>
+ <div class="watchBody">${banner(event)}
+ ${event?caption(event):`<div class="observed"><div class="kicker">Watch and learn</div>
+ <h2>Follow ${esc(person.name)}</h2><p>Watch the pieces move, then check what changed and why.</p>
+ <div class="teachWhy">${icon('eye')}<span>Slow gives you time to read after each action. Step by step waits for you every time.</span></div></div>`}</div>
+ <footer class="ai-controls${manual?' manual':''}">
+ ${pacePicker(pace)}
+ ${cmd('nextAI',review?esc(next):'Next action','next','solid')}
+ ${manual?'':cmd('pauseAI',paused?'Resume':'Pause',paused?'next':'pause','watchAuto')}
+ ${review?'':cmd('skipBot','Finish turn','fast','watchAuto')}
+ </footer>`;
 }

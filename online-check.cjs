@@ -17,15 +17,20 @@ const {chromium}=require('playwright'),{once}=require('events'),fs=require('fs')
    return page;
  };
  const choose=(p,id)=>p.locator('.options [data-option="'+id+'"]').click();
+ const submit=p=>p.locator('#setup button[type="submit"]').click();
+ const cards=p=>p.locator('#tray .hand [data-do^="card:"]');
+ const hand=p=>cards(p).evaluateAll(nodes=>nodes.map(n=>n.dataset.do));
+ const view=(p,seat)=>p.locator('#seats [data-do="viewSeat:'+seat+'"]').click();
  try{
    const a=await session('South Island'),b=await session('North Island');
-   await a.locator('form button').click();
+   await submit(a);
    const code=await a.locator('.roomcode').innerText();
    await b.fill('[name="room"]',code);
-   await b.locator('form button').click();
+   await submit(b);
    await Promise.all([a,b].map(p=>p.locator('#scene canvas').waitFor()));
-   assert.equal(await a.locator('.hand button').count(),4);
-   assert.equal(await b.locator('.hand button').count(),5);
+   assert.equal(await cards(a).count(),4);
+   assert.equal(await cards(b).count(),5);
+   assert.equal(await a.locator('[data-do="viewSeat:1"]').count(),0);
    await choose(a,'disc:aux2a');
    await Promise.all([a,b].map(p=>p.locator('#demonstration[data-owner="0"] .tt-window[data-spot="path:0"][data-anchored="true"]').waitFor()));
    await b.locator('.tt-source .tt-help').click();
@@ -57,8 +62,57 @@ const {chromium}=require('playwright'),{once}=require('events'),fs=require('fs')
    await b.locator('.options [data-option^="discard:"]').first().click();
    await a.locator('.options [data-option^="move:"]').first().waitFor();
    await b.locator('[data-do="station"]').click();assert.match(await b.locator('.sheet').innerText(),/North Island/);
+   await Promise.all([a.close(),b.close()]);
+
+   // Use fresh browser contexts so neither seat inherits an earlier login.
+   const host=await session('Riley'),guest=await session('Sam');
+   await host.check('[name="openHand"]');
+   await submit(host);
+   const openCode=await host.locator('.roomcode').innerText();
+   await guest.fill('[name="room"]',openCode);
+   await submit(guest);
+   const accept=guest.locator('[data-do="acceptOpenHand"]');
+   await accept.waitFor();
+   assert.equal(await host.locator('.roomcode').innerText(),openCode);
+   assert.equal(await cards(guest).count(),0);
+   await accept.click();
+   await Promise.all([host,guest].map(p=>p.locator('#scene canvas').waitFor()));
+   const first=await hand(host),second=await hand(guest);
+   assert.equal(first.length,4);
+   assert.equal(second.length,5);
+   await view(host,1);
+   await view(guest,0);
+   assert.deepEqual(await hand(host),second);
+   assert.deepEqual(await hand(guest),first);
+   assert.equal(await guest.locator('.options [data-option="disc:aux2a"]').count(),0);
+   await guest.locator('[data-do="allSeats"]').click();
+   assert.equal(await guest.locator('.pv-player').count(),2);
+   assert.equal(await guest.locator('.pv-hand [data-do^="openCard:"]').count(),9);
+   await guest.locator('[data-do="viewBoard:0"]').click();
+   await guest.locator('.station-sheet').waitFor();
+   assert.match(await guest.locator('.sheet').innerText(),/Riley/);
+   assert.equal(await guest.locator('.station-sheet .pb-live').count(),0);
+   await guest.locator('[data-do="guideBack"]').click();
+   await guest.locator('.players-sheet [data-do="viewSeat:1"]').click();
+   await view(host,0);
+   assert.deepEqual(await hand(guest),second);
+   await choose(host,'disc:aux2a');
+   await choose(host,'start:A');
+   await choose(host,'endTurn');
+   await guest.locator('.options [data-option^="discard:"]').first().waitFor();
+   await view(host,1);
+   await guest.locator('.options [data-option^="discard:"]').first().click();
+   await Promise.all([host,guest].map(p=>cards(p).nth(4).waitFor({state:'detached'})));
+   assert.equal(await cards(guest).count(),4);
+   assert.deepEqual(await hand(host),await hand(guest));
+   await guest.reload();
+   await guest.locator('[data-do="resume"]').click();
+   await guest.locator('#scene canvas').waitFor();
+   assert.deepEqual(await hand(guest),await hand(host));
+   await view(guest,0);
+   assert.deepEqual(await hand(guest),first);
    assert.deepEqual(errors,[]);
-   console.log('Two browser sessions passed creation, join, hands, construction, sailing, seat recovery and off-turn exchange.');
+   console.log('Two-seat browser checks passed for private and open tables, including consent, seat switching, live cards, construction, sailing, seat recovery and off-turn exchange.');
  }catch(e){console.error(String(e).slice(0,700),errors);process.exitCode=1}
  finally{await browser.close();server.close();fs.rmSync(storage,{recursive:true,force:true})}
 })()

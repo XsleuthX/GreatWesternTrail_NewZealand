@@ -4,7 +4,7 @@ import {topics,reviews,availableReviews} from './coach.js';
 
 const bird=`<span class="kotare">${photo('Kotare')}</span>`;
 const bar=(a,b)=>`<progress max="${b}" value="${a}" aria-label="Lesson progress"></progress>`;
-export function introduction(saved){
+export function introduction(saved,openOption=''){
  const resume=saved?.state&&saved.state.phase!=='end';
  return `<div class="training-start">
     <div class="introPair">${handCard('Merino').replace('<button','<button disabled')}<div><h3>Read a sheep card</h3>
@@ -15,6 +15,7 @@ export function introduction(saved){
     <li><b>Follow the pieces</b> · Watch the boards open for both players. Pause or replay any transfer.</li>
     <li><b>Later trips</b> · Choose a scoring plan. Compare its next move with other routes.</li>
     <li><b>Final scores</b> · See where you earned your points.</li></ol>
+    ${resume?'':openOption}
     ${resume?cmd('continueLesson','Resume tutorial · Turn '+saved.state.turn,'next','solid'):''}
     ${cmd(resume?'askRestart':'beginLesson',resume?'Start tutorial over':'Start tutorial',resume?'undo':'next',resume?'outline':'solid')}
     ${saved?.state.phase==='end'?cmd('continueLesson','Review last score','certificate','outline'):''}

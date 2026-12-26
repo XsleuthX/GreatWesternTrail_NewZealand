@@ -14,13 +14,14 @@ import {marketBoard,onMarketClick} from './markets.js';
 import {shippingBoard,onShippingClick} from './shipping.js';
 import {handbook,onBookClick} from './handbook.js';
 import {describeMove} from './moments.js';
-import {observePanel,turnNotes,recordStep,practicePanel} from './observe.js';
+import {observePanel,turnNotes,recordStep,practicePanel,pacePicker} from './observe.js';
 import {stage,celebrate,cancelEffects,scoreCeremony,scoreHeading} from './motion.js';
 import {boardPaused,boardPlaying,onScreenMove,stopBoard,toggleFilm,selectFilmPart,playBoard,previewBoard,teachingMove,recoverMove} from './playback.js';
 import {strategyView,strategyNote,strategyPick,rowanInsight,strategyFinish} from './strategy.js';
 import {tokenGuide,tokenHint} from './token-guide.js';
 import {helpLink,enhanceComponents,decorateInspection} from './piece-help.js';
 import {clearTable,showTable} from './board-choice.js';
+import {seatStrip,playersView} from './player-view.js';
 const $=id=>document.getElementById(id);
 const app=$('app'),modal=$('dialog'),notice=$('notice');
 const read=(key,fallback=null)=>{try{return JSON.parse(localStorage.getItem('trail.nz.1.'+key))??fallback}catch{return fallback}};
@@ -31,17 +32,30 @@ let busy=false,aiTimer,noticeTimer,confirmId=null,history=[],boardMode=read('boa
 let lesson=null,tip=null,playThrough=false,botResult=null,submitted=null;
 let lastFilm=null,boardTimer,arrive=null,reviewing=false,autoBoards=read('autoBoards',true);
 let liveBoards=read('liveBoards',true),clips=[],guideStack=[],restoreFocus=null;
+let openHand=false,pinned=null,following=false,spectator=false,pace='normal',aiPaused=false,aiReview=null;
+const rivals=['Rowan','Hazel','Finn','Bea'];
+const openOption=(checked=false)=>`<label class="tick open-mode"><input name="openHand" type="checkbox" ${checked?'checked':''}><span><b>Open hands</b><small>Everyone can inspect every hand, player board and token. Draw piles stay face down.</small></span></label>`;
 const followBoards=()=>lesson?autoBoards:liveBoards;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let fast=read('fast',false)||reduced.matches;
 reduced.addEventListener('change',e=>{if(e.matches){fast=true;cancelEffects();closeFilm()}});
 const actor=()=>s.actor??s.active;
 const player=()=>s.players[actor()];
-const seat=()=>net?remote.seat:mode==='practice'||lesson?0:actor();
+// Viewing another flock never changes who can act.
+const seat=()=>spectator?-1:net?remote.seat:mode==='practice'||lesson?0:actor();
 const myTurn=()=>seat()===actor();
-const isBot=()=>!!(mode==='practice'||lesson)&&actor()!==0&&s.phase!=='end';
+const botSeats=()=>mode==='practice'||lesson?s.players.filter(p=>spectator||p.id!==0).map(p=>p.id):[];
+const isBot=()=>!!(mode==='practice'||lesson)&&(spectator||actor()!==0)&&s.phase!=='end';
+const observingAI=()=>mode==='practice'&&(isBot()||!!aiReview);
 const watching=()=>!!lesson&&(lesson.watching||isBot());
-const shown=()=>watching()?1:s.active;
+const shown=()=>watching()?1:aiReview?.seat??s.active;
+const onStage=()=>watching()?1:aiReview?.seat??actor();
+const viewedSeat=()=>openHand&&following?onStage():(openHand?pinned:null)??(spectator?onStage():seat());
+function viewState(){
+ if(net||(!openHand&&!spectator))return s;
+ const mask=a=>a.map(()=>null);
+ return {...s,players:s.players.map(p=>p.id===seat()?p:{...p,deck:mask(p.deck),discard:mask(p.discard),hand:openHand?p.hand:mask(p.hand)})};
+}
 const pending=()=>s.pending?.[0]?.type;
 const seeSea=()=>manualSea??(watching()?!!lesson.rowan?.events.at(-1)?.sea:opts.some(o=>o.sea)||['sail','upgradePort','master','remote'].includes(pending()));
 const point=(label,k,n)=>{
@@ -95,19 +109,25 @@ function dismiss(){
 function leaveGuide(){
  if(guideStack.length){
    // The close control leaves the reference, while the arrow retraces each step.
-   guideStack=guideStack.slice(0,1).filter(({prior})=>!prior.matches('.token-sheet,.vp-reference,.strategy-sheet:has(.vp-reference)'));
+   guideStack=guideStack.slice(0,1).filter(({prior})=>!prior.matches('.players-sheet,.token-sheet,.vp-reference,.strategy-sheet:has(.vp-reference)'));
  }
  dismiss();
 }
-function explain(key){
+function guideSeat(el=modal.firstElementChild){
+ const ref=Number(el?.closest('[data-inspect]')?.dataset.inspect);
+ return openHand&&s.players[ref]?ref:viewedSeat();
+}
+function explain(key,viewed=guideSeat()){
  const path=key==='path'?cmd('station:flock','View Pathfinder track','map','outline tg-track'):'';
- drill('Token guide',tokenGuide(key,s,seat(),photo,icon)+path,'token-sheet');
+ drill('Token guide',tokenGuide(key,viewState(),viewed,photo,icon)+path,'token-sheet');
+ modal.firstElementChild.dataset.inspect=viewed;
 }
 const crest=`<svg class="crest" viewBox="0 0 126 54" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
   <circle cx="84" cy="17" r="12" fill="currentColor" stroke="none"/><path d="M3 42h120M17 48h85M7 38 39 7l21 21 8-9 22 19m-39-1 8-9m28 7 9-9 20 12M25 22l11-4 7 5 4-7M21 37h45m9 11 11-1"/></svg>`;
 function home(){
   clearTimeout(boardTimer);clearTable();stopBoard();lastFilm=arrive=null;clips=[];reviewing=false;
   cancelEffects();playThrough=false;botResult=submitted=null;
+  openHand=following=spectator=aiPaused=false;pinned=aiReview=null;pace='normal';
   clearTimeout(aiTimer);net?.close();net=remote=null;
   world?.dispose();world=null;busy=false;manualSea=null;
   s=null;lesson=null;tip=null;hide();history=[];app.classList.remove('busy');
@@ -120,7 +140,7 @@ function home(){
     <div class="homeActions">
       ${old?cmd('continue','Continue · Turn '+old.state.turn,'next','solid'):''}
       ${cmd('tutorial',saved&&saved.state.phase!=='end'?'Resume tutorial · Turn '+saved.state.turn:'Learn to play · Tutorial','book',old?'light':'solid')}
-      ${cmd('practice','Play against the computer','sun','light')}
+      ${cmd('practice','Play or watch · 1–4 AIs','sun','light')}
       ${cmd('hotseat','Pass and play','people','light')}
       ${cmd('online','Online table','boat','light')}
       ${room?cmd('resume','Rejoin room '+esc(room.room),'next','light'):''}
@@ -136,32 +156,52 @@ function setup(type){
   open(online?'Online table':practice?'Practice game':'Pass and play',`
     <form id="setup">
     ${online&&location.hostname.endsWith('.github.io')?'<p class="fine">This site hosts the game only. For a shared room, enter the secure address of a <a href="https://github.com/XsleuthX/GreatWesternTrail_NewZealand#online-rooms" target="_blank" rel="noopener noreferrer">room server</a>.</p>':''}
-    <p>${online?'Host a table or enter a room code from a friend. Everyone needs the same running game server.':practice?'Take on Rowan, a computer player using the standard two-player rules. This is a practice opponent, separate from Sarah.':'Share this screen between turns. Hands stay hidden during handoff.'}</p>
+    <p>${online?'Host a table or join a friend. Everyone needs the same running game server.':practice?'Play against up to three opponents, or watch four AIs play a complete game.':'Share this screen. With private hands, the next player reveals their flock after each handoff.'}</p>
+    ${practice?`<label>Computer players<select name="aiCount">${rivals.map((_,i)=>`<option value="${i+1}">${i===3?'4 AIs · Watch a game':'You + '+(i+1)+' AI'+(i?'s':'')}</option>`).join('')}</select></label>
+    <p id="lineup" class="fine"></p>`:''}
     <label>${online||practice?'Your name':'First runholder'}<input name="name" maxlength="22" required value="${esc(read('name',practice?'You':'Player 1'))}"></label>
+    ${practice?`<label>AI pace<select name="aiPace"><option value="normal">Normal · Automatic</option><option value="slow">Slow · Time to read each action</option><option value="step">Step by step · Wait for me</option></select></label>`:''}
     ${online?`<label>Room server<input name="url" required value="${esc(read('roomUrl',serverDefault))}" placeholder="wss://your-server/play"></label>
       <label>Join code · leave empty to host<input name="room" maxlength="12" autocomplete="off" placeholder="Create a new room"></label>`:''}
     ${!practice?`<label>Seats${online?' if hosting':''}<select name="count"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select></label>`:''}
     ${type==='hotseat'?[2,3,4].map(n=>`<label data-seat="${n}" ${n>2?'hidden':''}>Runholder ${n}<input maxlength="22" name="name${n}" value="Player ${n}"></label>`).join(''):''}
+    ${openOption()}
     <label class="tick"><input name="shuffle" type="checkbox"> Shuffle neutral sites and private building faces</label>
     ${resume&&!online?'<p class="fine">Starting replaces the current local autosave.</p>':''}
     <button type="submit" class="solid">${online?'Connect to table':'Start game'}${icon('next')}</button></form>`);
   const form=$('setup');
-  form.addEventListener('change',()=>form.querySelectorAll('[data-seat]').forEach(label=>label.hidden=+label.dataset.seat>+form.elements.count.value));
+  const fields=form.elements;
+  function refresh(e){
+    form.querySelectorAll('[data-seat]').forEach(label=>label.hidden=+label.dataset.seat>+fields.count.value);
+    if(practice){
+      const count=Number(fields.aiCount.value),watch=count===4;
+      $('lineup').textContent=rivals.slice(0,count).join(' · ')+(watch?' · Spectator mode':'');
+      fields.name.disabled=fields.name.parentElement.hidden=watch;
+      form.querySelector('[type="submit"]').firstChild.textContent=watch?'Watch game':'Start game';
+      if(e?.target===fields.aiCount&&!fields.openHand.dataset.edited)fields.openHand.checked=watch;
+      if(e?.target===fields.openHand)fields.openHand.dataset.edited='yes';
+    }
+    if(online)for(const field of [fields.count,fields.openHand,fields.shuffle]){
+      field.disabled=field.parentElement.hidden=!!fields.room.value.trim();
+    }
+  }
+  form.addEventListener('input',refresh);refresh();
   form.onsubmit=ev=>{
     ev.preventDefault();
     const d=Object.fromEntries(new FormData(form));
-    const name=d.name.trim()||'Player 1',count=+d.count||2,shuffle=!!d.shuffle;
-    write('name',name);
+    const name=d.name?.trim()||'Player 1',count=+d.count||2,shuffle=!!d.shuffle,openHand=!!d.openHand;
+    const spectator=practice&&+d.aiCount===4;
+    if(!spectator)write('name',name);
     if(online){
       let url;
       try{url=new URL(d.url);if(!['ws:','wss:'].includes(url.protocol))throw Error();}catch{return tell('Enter a ws:// or wss:// server address.')}
       write('roomUrl',url.href);
-      join(url.href,d.room.trim()?{type:'join',name,room:d.room.trim().toUpperCase()}:{type:'create',name,count,shuffle});
+      join(url.href,d.room.trim()?{type:'join',name,room:d.room.trim().toUpperCase()}:{type:'create',name,count,shuffle,openHand});
       return;
     }
-    const names=practice?[name,'Rowan']:[name,...Array.from({length:count-1},(_,i)=>d['name'+(i+2)].trim()||'Player '+(i+2))];
+    const names=practice?[...(spectator?[]:[name]),...rivals.slice(0,+d.aiCount)]:[name,...Array.from({length:count-1},(_,i)=>d['name'+(i+2)].trim()||'Player '+(i+2))];
     const seed=crypto.getRandomValues(new Uint32Array(1))[0];
-    loadLocal({mode:type,state:newGame({names,shuffle,seed})});
+    loadLocal({mode:type,state:newGame({names,shuffle,seed}),spectator,openHand,pace:d.aiPace});
   };
 }
 function join(url,request){
@@ -169,17 +209,24 @@ function join(url,request){
   open('Online table','<p>Connecting to the game server…</p>'+cmd('home','Cancel','back','outline'),true);
   mode='online';
   net=connectRoom(url,request,data=>{
+    if(data.type==='openHandNotice'){
+      open('Open-hand table',`<p>Everyone in room <b>${esc(data.room)}</b> can see your hand, tokens and player board throughout the game. Draw piles stay hidden.</p>
+        ${cmd('acceptOpenHand','Join with my hand visible','eye','solid')}${cmd('home','Cancel','back','outline')}`,true);
+      modal.querySelector('[data-do="acceptOpenHand"]').onclick=()=>join(url,{...request,acceptOpenHand:true});
+      return;
+    }
+    openHand=data.openHand===true;
     const initial=!s,changed=!remote||remote.revision!==data.revision;
     const nextStep=remote&&data.revision===remote.revision+1;
     remote=data;write('seat',{url,room:data.room,token:data.token});
     if(!data.state){
-      open('Waiting for players',`<p>Share this room code with your friends.</p><div class="roomcode">${esc(data.room)}</div><p>${data.names.map(esc).join(' · ')} &nbsp; (${data.names.length}/${data.count})</p>${cmd('home','Leave lobby','back','outline')}`,true);
+      open('Waiting for players',`<p>${openHand?'Open hands · Everyone sees all hands.':'Private hands'} Share this room code with your friends.</p><div class="roomcode">${esc(data.room)}</div><p>${data.names.map(esc).join(' · ')} &nbsp; (${data.names.length}/${data.count})</p>${cmd('home','Leave lobby','back','outline')}`,true);
       return;
     }
     if(!initial&&!changed)return;
     if(initial||changed){hide();manualSea=null}
     const old=s;
-    const before=!initial&&changed?stage(seat()):null;
+    const before=!initial&&changed?stage(viewedSeat()):null;
     const action=before&&submitted&&submitted.revision+1===data.revision&&data.by===remote.seat?submitted.option:null;
     if(changed)submitted=null;
     s=data.state;
@@ -197,18 +244,23 @@ function join(url,request){
 }
 function loadLocal(save,resuming=false){
   hide();s=save.state;mode=save.mode;lesson=save.lesson??null;tip=null;history=[];
-  lastFilm=lesson?recoverMove(save.replay,s):null;
+  openHand=!!save.openHand;spectator=mode==='practice'&&!!save.spectator;
+  pace=save.pace||'normal';aiPaused=!!save.aiPaused;aiReview=save.aiReview??null;botResult=save.botResult??null;
+  pinned=save.pinned??null;following=openHand&&(save.following??true);
+  lastFilm=recoverMove(save.replay,s,openHand?save.replay?.before.actor:seat());
   mount();render();persist();
   if(lastFilm&&watching()&&autoBoards&&!lesson.paused)replayMove(true);
-  if(resuming&&mode==='hotseat'&&s.phase!=='end')handoff();
+  if(lastFilm&&observingAI()&&liveBoards)replayMove(true);
+  if(resuming&&mode==='hotseat'&&!openHand&&s.phase!=='end')handoff();
 }
 function persist(){
- const replay=lesson&&lastFilm?{before:lastFilm.before,option:lastFilm.option}:undefined;
- if(!net&&!write(lesson?'tutorial':'save',{mode,state:s,lesson,replay}))tell('Storage is unavailable. Keep this tab open to continue playing.');
+ const replay=(lesson||observingAI())&&lastFilm?{before:lastFilm.before,option:lastFilm.option}:undefined;
+ if(!net&&!write(lesson?'tutorial':'save',{mode,state:s,lesson,replay,openHand,spectator,pace,aiPaused,aiReview,botResult,pinned,following}))tell('Storage is unavailable. Keep this tab open to continue playing.');
 }
 function mount(){
-  app.innerHTML=`<main class="game${lesson?' tutorial':''}">
+  app.innerHTML=`<main class="game${lesson?' tutorial':''}${openHand?' open-table':''}">
     <header id="header"></header>
+    ${openHand?'<nav id="seats" aria-label="Open hands"></nav>':''}
     <section class="view">
       <div id="scene"></div><div id="pins"></div>
       <div id="crumb"></div><div id="cam"></div><div id="message"></div><div id="activity" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -239,7 +291,7 @@ function position(){
 }
 function mapView(move){
   const sea=seeSea(),p=s.players[shown()],focus=sea?p.ship:p.pos;
-  const actions=watching()||isBot()?[]:opts.filter(x=>x.target&&!!x.sea===sea),targets=[...new Set(actions.map(o=>o.target))];
+  const actions=watching()||observingAI()?[]:opts.filter(x=>x.target&&!!x.sea===sea),targets=[...new Set(actions.map(o=>o.target))];
   const keys=sea?['dock',...Object.values(harbours).flatMap(x=>x.at)]:[...Object.keys(s.buildings),...Object.keys(s.hazards),'Wellington','start'];
   markers={};$('pins').replaceChildren();
   for(const id of new Set([...keys,...targets,...s.players.map(pl=>sea?pl.ship:pl.pos)])){
@@ -326,6 +378,56 @@ function showStrategy(){
  open('Paths to victory',strategyView(s,lesson)+(s.phase!=='end'?cmd('choosePath:open','Keep exploring without a focus','map','outline'):''),false,true);
  modal.querySelector('.sheet').classList.add('strategy-sheet');
 }
+function centerSeat(){
+ const list=$('seats')?.querySelector('.pv-scroll'),sel=list?.querySelector('[aria-pressed=true]');
+ if(sel)list.scrollLeft=sel.offsetLeft-list.offsetLeft-(list.clientWidth-sel.offsetWidth)/2;
+}
+window.addEventListener('resize',centerSeat);
+function drawView(){
+ const mine=s.players[viewedSeat()];
+ const stats=openHand?mine:watching()||observingAI()?s.players[onStage()]:mine;
+ const bar=$('header').querySelector('.resources');
+ bar.dataset.owner=stats.id;
+ bar.setAttribute('aria-label',stats.name+' · Resources');
+ bar.innerHTML=point('Pounds','goldcoin','£'+stats.money)+point('Gold','gold',stats.gold)+point('Certificates','certificate',stats.cert)+point('Exchange','exchange',stats.exchange)+point('Steps','path',stats.steps)+point('Pathfinder','map',stats.pathfinder);
+ if(openHand){
+   // The resource counters belong to the inspected station. The Turn flag and
+   // decision panel continue to identify the player who is actually moving.
+   const identity=$('header').querySelector('.identity');
+   identity.querySelector('b').textContent=mine.name;
+   identity.querySelector('.pawn').style.setProperty('--colour',mine.color);
+   identity.querySelector('small').textContent=mine.id!==onStage()?'Viewing':s.phase==='end'?'Game over':
+     'Turn '+(aiReview?.turn??(watching()?lesson.rowan?.turn:null)??s.turn)+(net?' · '+remote.room:'');
+   $('seats').innerHTML=seatStrip({...s,actor:onStage()},mine.id,seat(),botSeats(),following);
+   centerSeat();
+   const back=$('panel').querySelector('.return-hand');
+   if(back)back.hidden=mine.id===seat();
+ }
+ const hidden=spectator&&!openHand;
+ const label=openHand||hidden||mode==='hotseat'?mine.name+'’s flock':'Your flock';
+ const faces=hidden?`<span class="closed-cards">${icon('card')}${mine.hand.length} cards · Private hand</span>`:mine.hand.map(k=>handCard(k)).join('');
+ $('tray').innerHTML=`<div class="handinfo"><b>${esc(label)}</b><small>${mine.deck.length} draw · ${mine.discard.length} out</small>
+    ${cmd('station','Player board','home','tbutton',openHand?mine.name+' · Player board':'Player board')}</div>
+   <div class="hand">${faces||'<span>No cards in hand</span>'}</div>
+   <div class="trayTools">${cmd('markets','Markets','bag','tbutton','Markets')}${cmd('shipping','Shipping','boat','tbutton','Trading posts and harbours')}${cmd('atlas','Guide','map','tbutton','Field guide')}</div>`;
+ const focus=tip&&mine.id===seat()?pinFocus(s,tip):[];
+ document.querySelectorAll('#tray .card').forEach((el,i)=>el.classList.toggle('teaching',focus.includes(mine.hand[i])));
+}
+function viewPlayer(id,follow=false){
+ if(!openHand||!s.players[id])return;
+ following=follow;pinned=follow?null:id;
+ if(observingAI()&&!follow&&pace!=='step')aiPaused=true;
+ if(lesson&&watching()&&!follow&&playThrough){
+   playThrough=false;$('panel').innerHTML=observePanel(s,lesson,false,null,openHand);
+ }
+ drawView();if(observingAI())drawAI();
+ persist();queueBot();
+}
+function drawAI(){
+ const who=s.players[onStage()];
+ $('panel').innerHTML=practicePanel(who,botResult,pace,aiPaused,aiReview,
+   s.phase==='end'?'See final scores':isBot()?'Watch '+player().name:'Take my turn',spectator);
+}
 function render(move=null,showing=false){
  if(!world||!s)return;
  reviewing=false;
@@ -337,53 +439,50 @@ function render(move=null,showing=false){
  if(focusPick&&focusPick.option!==tip.option){
    tip={...coach(s,lesson,[focusPick.option]),alternative:tip.option};
  }
- const p=watch?s.players[1]:player(),mine=s.players[seat()],stats=(watch||isBot())?p:mine,end=s.phase==='end';
+ const p=s.players[onStage()],end=s.phase==='end',ai=observingAI();
  const phase=pending()==='firstDisc'?'Pathfinder':s.phase==='first'?'Getting started':s.phase==='move'?'A · Movement':end?'Final scores':p.pos==='Wellington'?'Wellington':'B · Location';
  const local=s.buildings[p.pos],title=s.prompt||titleOf(s,p.pos);
  const localStop=s.phase==='action'&&!pending()&&local&&!s.closed;
  const heading=localStop&&local.owner<0?local.tile+' · '+titleOf(s,p.pos):title.split(' · ')[0];
  const subhead=localStop&&local.owner<0?'Choose local actions or one auxiliary action.':title.split(' · ').slice(1).join(' · ')||'Choose an available action.';
- $('header').innerHTML=`<div class="identity">${cmd('menu','','menu','iconbtn','Game menu')}<i class="pawn" style="--colour:${p.color}"></i><div><b>${esc(p.name)}</b><small>${watch?'Turn '+(lesson.rowan?.turn??s.turn):end?'Game over':'Turn '+s.turn} ${net?'· '+esc(remote.room):''}</small></div></div>
-   <div class="resources" data-owner="${stats.id}">${point('Pounds','goldcoin','£'+stats.money)}${point('Gold','gold',stats.gold)}${point('Certificates','certificate',stats.cert)}${point('Exchange','exchange',stats.exchange)}${point('Steps','path',stats.steps)}${point('Pathfinder','map',stats.pathfinder)}</div>
+ $('header').innerHTML=`<div class="identity">${cmd('menu','','menu','iconbtn','Game menu')}<i class="pawn" style="--colour:${p.color}"></i><div><b>${esc(p.name)}</b><small>${watch?'Turn '+(lesson.rowan?.turn??s.turn):end?'Game over':'Turn '+(aiReview?.turn??s.turn)} ${net?'· '+esc(remote.room):''}</small></div></div>
+   <div class="resources"></div>
    <div class="utility">${tools('log','Turn history','log')}${tools('learn:all','Token guide','eye')}${tools('help','Player handbook','book')}${tools('menu','Game menu','menu')}</div>`;
  const safe=myTurn()&&!isBot();
  const prompt=`<header class="prompt"><div class="kicker">${esc(phase)}${s.finalBy!=null&&!end?' · Last turn':''}</div>
    <h2>${esc(end?'The final tally':safe?heading:p.name+'’s turn')}</h2>
-   <p>${esc(end?'All twelve categories scored.':safe?subhead:isBot()?'Rowan is planning the next move.':opts.length?'You can spend an exchange token while you wait.':'Waiting for the active player.')}</p>
+   <p>${esc(end?'All twelve categories scored.':safe?subhead:opts.length?'You can spend an exchange token while you wait.':'Waiting for the active player.')}</p>
    ${localStop&&neutral[tileOf(s,p.pos)]?'<p class="advice">'+esc(neutral[tileOf(s,p.pos)][1])+'</p>':''}
    </header>`;
- $('panel').classList.toggle('observing',watch);
- $('panel').innerHTML=watch?observePanel(s,lesson,playThrough):`${lesson&&!end?tutorialHeader(s,lesson,tip,isBot(),prompt):prompt}
+ $('panel').classList.toggle('observing',watch||ai);
+ if(ai)drawAI();
+ else $('panel').innerHTML=watch?observePanel(s,lesson,playThrough,null,openHand):`${lesson&&!end?tutorialHeader(s,lesson,tip,isBot(),prompt):prompt}
    <div class="options ${tip?'lessonOptions':''}">
-    ${end?cmd('score','View final scores','certificate','solid'):isBot()?practicePanel(botResult):tip?guidedOptions():componentLink()+optionList()}
+    ${openHand&&safe&&!end?cmd('followSeat',mode==='hotseat'?esc(p.name)+'’s turn · Show hand':'Your turn · Show my hand','card','return-hand'):''}
+    ${end?cmd('score','View final scores','certificate','solid'):tip?guidedOptions():componentLink()+optionList()}
    </div>
    <footer class="panelFoot"><button class="marketClock" data-do="learn:bonus" title="Learn how the bonus market ends the game">Bonus market &nbsp; ${s.marker===7?'Closed':(s.marker+1)+' / 7'}</button><div class="track">${s.bonusMarket.map((row,i)=>'<i class="'+(i<s.marker?'past':i===s.marker?'current':'')+'"></i>').join('')}</div>
    ${lesson?tools('notes','Tutorial notebook','book'):''}
    ${!net&&!end&&!isBot()?(!tip?tools('hint','Suggest a choice','help'):'')+tools('undo','Undo last decision','undo'):''}</footer>`;
- $('tray').innerHTML=`<div class="handinfo"><b>${esc(myTurn()||lesson||mode==='practice'?'Your flock':mine.name+'’s flock')}</b><small>${mine.deck.length} draw · ${mine.discard.length} out</small>
-    ${cmd('station','Player board','home','tbutton','Player board')}</div>
-   <div class="hand">${mine.hand.map(k=>handCard(k)).join('')||'<span>No cards in hand</span>'}</div>
-   <div class="trayTools">${cmd('markets','Markets','bag','tbutton','Markets')}${cmd('shipping','Shipping','boat','tbutton','Trading posts and harbours')}${cmd('atlas','Guide','map','tbutton','Field guide')}</div>`;
- const focus=pinFocus(s,tip);
- document.querySelectorAll('#tray .card').forEach((el,i)=>el.classList.toggle('teaching',focus.includes(mine.hand[i])));
+ drawView();
  $('message').textContent=watch?'':(tip&&lesson.last)||s.log.at(-1)||'';
  mapView(move);
  $('returnDemo').innerHTML=(lastFilm||clips.length)&&!lesson?.paused&&!end?cmd('filmReplay',lesson?'Replay move':'Replay pieces','undo','tt-reopen'):'';
- if(!showing&&!watch&&!end&&followBoards()){
+ if(!showing&&!watch&&!ai&&!end&&followBoards()){
    if(busy)arrive=showChoiceTable;
    else showChoiceTable();
  }
- if(watch){queueBot();return}
+ if(watch||ai){queueBot();return}
  if(end){showScore();return}
  const check=lesson&&nextReview(s,lesson);
  if(check&&!modal.className)return review(check);
  queueBot();
 }
 function showChoiceTable(){
- if(!s||!world||s.phase==='end'||isBot()||!myTurn()||!followBoards()||watching())return;
+ if(!s||!world||s.phase==='end'||observingAI()||!myTurn()||!followBoards()||watching())return;
  if(lesson){if(tip)previewBoard(s,tip,fast);return}
  showTable(s,seat(),opts,(type,tab,attr,value)=>{
-   components(type,tab);
+   components(type,tab,seat());
    const item=modal.querySelector('['+attr+'="'+CSS.escape(value)+'"]');
    if(!item)return;
    if(attr==='data-spot'){item.open=true;item.querySelector('summary')?.focus({preventScroll:true})}
@@ -393,7 +492,8 @@ function showChoiceTable(){
 }
 function recordFilm(old,o,result,passing=false){
  if(passing)clips=[];
- lastFilm=lesson?.paused?null:teachingMove(old,o,s,result,passing?-1:seat(),!lesson);
+ const viewer=openHand?(o.player??old.actor??old.active):passing?-1:seat();
+ lastFilm=lesson?.paused?null:teachingMove(old,o,s,result,viewer,!lesson);
  if(!lesson&&lastFilm){
    clips.unshift(lastFilm);clips.length=Math.min(12,clips.length);
  }
@@ -405,7 +505,7 @@ function run(o,automatic=false){
  if(!o||!s||busy||s.phase==='end')return;
  manualSea=null;
  if(net){submitted={revision:remote.revision,option:o};net.act(o.id,remote.revision);return}
- const old=s,before=stage(seat());
+ const old=s,before=stage(viewedSeat());
  try{s=act(s,o.id)}catch(err){tell(err.message);console.error(err);return}
  const result=describeMove(old,o,s);
  if(automatic&&lesson)result.insight=rowanInsight(old,o,s);
@@ -413,12 +513,16 @@ function run(o,automatic=false){
    history.push({state:old,lesson});if(history.length>30)history.shift();
    if(lesson)lesson=afterChoice(lesson,old,o,s);
  }
- botResult=automatic?result:null;
+ const who=old.actor??old.active;
+ botResult=automatic&&!lesson?{...result,phase:o.id==='endTurn'?'C · Refill':old.pending[0]?.type==='firstDisc'?'Setup':old.phase==='first'?'First stop':old.phase==='move'?'A · Move':old.players[who].pos==='Wellington'?'Wellington':'B · Actions',sea:!!o.sea}:null;
+ if(botResult&&(actor()!==who||s.phase==='end'||old.turn!==s.turn)){
+   aiReview={seat:who,turn:old.turn};
+ }
  if(lesson){
    if(automatic)lesson=recordStep(lesson,old,o,s,result,!isBot());
    else if(isBot())lesson={...lesson,watching:true,rowan:{turn:s.turn,events:[]}};
  }
- const passing=mode==='hotseat'&&actor()!==(old.actor??old.active)&&s.phase!=='end';
+ const passing=mode==='hotseat'&&!openHand&&actor()!==who&&s.phase!=='end';
  recordFilm(old,o,result,passing);
  if(automatic&&lesson&&lastFilm)lesson.rowan.events.at(-1).replay={before:old,option:o};
  persist();
@@ -427,13 +531,14 @@ function run(o,automatic=false){
  present(before,o,old,result);
 }
 function present(before,o,old,result){
- if(s.phase==='end'&&!watching())return;
+ if(s.phase==='end'&&!watching()&&!aiReview)return;
  if(!fast)world.celebrate?.(o,old,s);
  if(lastFilm&&followBoards()){
     if(busy)arrive=()=>replayMove();else replayMove();
     return;
  }
- celebrate(before,old,s,o,result,{fast,watch:watching()&&old.actor===1});
+ if(viewedSeat()!==before.seat)before.cards=[];
+ celebrate(before,old,s,o,result,{fast,watch:watching()&&old.actor===1||observingAI()&&!!botResult});
 }
 function closeFilm(){
  clearTimeout(boardTimer);clearTable();stopBoard();arrive=null;
@@ -446,7 +551,7 @@ function replayMove(stopped=false,record=lastFilm){
  const current=lastFilm;
  const done=()=>{
    if(!s||current!==lastFilm)return;
-   if(!reviewing&&!watching()){
+   if(!reviewing&&!watching()&&!(observingAI()&&botResult&&(pace!=='normal'||aiPaused))){
      boardTimer=setTimeout(()=>{
        if(current!==lastFilm||modal.className||boardPlaying()||onScreenMove()!==record)return;
        stopBoard();showChoiceTable();
@@ -454,37 +559,46 @@ function replayMove(stopped=false,record=lastFilm){
    }
    queueBot();
  };
- playBoard(record,{fast,onEnd:done,stopped});
+ playBoard(record,{fast,onEnd:done,stopped,slow:observingAI()&&pace!=='normal'});
  if(modal.className)boardPaused(true);
  if(fast||stopped)done();
 }
 function stepBot(){
  clearTimeout(aiTimer);
- if(!world||!s||!isBot()||busy||modal.className)return;
+ if(!world||!s||busy||modal.className)return;
+ if(aiReview){
+   aiReview=botResult=null;
+   if(!isBot())aiPaused=false;
+   persist();render();return;
+ }
+ if(!isBot())return;
  const o=suggest(s,opts);
  if(o)run(o,true);
  else tell('No available action. Try undoing the last turn.');
 }
 function queueBot(){
  clearTimeout(aiTimer);
- if(!world||!s||!isBot()||busy||modal.className)return;
- if(document.hidden||boardPlaying()||lesson&&!playThrough)return;
+ if(!world||!s||(!isBot()&&!aiReview)||busy||modal.className)return;
+ if(document.hidden||boardPlaying()||lesson&&!playThrough||aiPaused||pace==='step')return;
  const last=lesson?.rowan?.events.at(-1);
  const duration=last?Math.max(3600,(last.title.length+last.detail.length+last.why.length)*31):1450;
- aiTimer=setTimeout(stepBot,lesson?duration:fast?160:1500);
+ const reading=botResult?Math.max(5000,[botResult.title,botResult.detail,botResult.why].join(' ').length*42):3200;
+ aiTimer=setTimeout(stepBot,lesson?duration:pace==='slow'?reading:fast?160:1500);
 }
 document.addEventListener('visibilitychange',queueBot);
 function skipBot(){
- if(lesson)return;
+ if(!observingAI()||aiReview)return;
  clearTimeout(aiTimer);
  if(busy){tell('Finishing travel…');return}
- for(let i=0;isBot()&&i<100;i++){
+ const original=actor(),turn=s.turn;
+ for(let i=0;isBot()&&actor()===original&&s.turn===turn&&i<100;i++){
    const o=suggest(s);if(!o)break;s=act(s,o.id);
  }
- lastFilm=null;cancelEffects();persist();render();
+ if(!isBot())aiPaused=false;
+ lastFilm=botResult=null;manualSea=null;cancelEffects();persist();render();
 }
 function select(o){
- if(!o||busy||isBot()||watching())return;
+ if(!o||busy||observingAI()||watching()||spectator)return;
  if(o.path?.length>1){
    confirmId=o.id;
    world.preview?.(o.path);
@@ -508,7 +622,9 @@ function showScore(){
 
 function menu(){
  open('Game menu',`<div class="menu">
-   <p>${net?'Room '+esc(remote.room)+' · '+esc(s.players[seat()].name):(lesson?'Tutorial':'Local')+' autosave · Turn '+s.turn}</p>
+   <p>${net?'Room '+esc(remote.room)+' · '+esc(s.players[seat()].name):(lesson?'Tutorial':spectator?'Spectator':'Local')+' autosave · Turn '+s.turn} · ${openHand?'Open hands':'Private hands'}</p>
+   ${mode==='practice'&&s.phase!=='end'?'<b>AI pace</b>'+pacePicker(pace):''}
+   ${openHand?cmd('allSeats','All players','people','outline'):''}
    ${lesson?cmd('notes','Tutorial notebook','book','outline')+(s.phase!=='end'?cmd('toggleTips',lesson.paused?'Resume tips':'Pause tips',lesson.paused?'next':'pause','outline'):'')+cmd('askRestart','Restart tutorial','undo','outline'):''}
    ${cmd('learn:all','Token guide','eye','outline')}${cmd(lesson?'strategy':'winning','Paths to victory','star','outline')}
    ${cmd('autoBoards',followBoards()?'Stop opening boards automatically':'Open boards automatically','map','outline')}
@@ -525,24 +641,26 @@ function inspectSite(id){
  const text=sea?(town?.description||'Sailing space'):h?`Pay up to £${h.fee} to the bank. Removal earns ${h.vp} VP.`:
    b?.owner>=0?`${s.players[b.owner].name} · Fee £${b.fee||0}`:
    neutral[tile]?.[1]||(id==='Wellington'?'Sell your flock and deliver to a trading post.':'Start the next trail here.');
- const actions=myTurn()&&!watching()?opts.filter(o=>o.target===id&&!!o.sea===sea):[];
+ const actions=myTurn()&&!watching()&&!observingAI()?opts.filter(o=>o.target===id&&!!o.sea===sea):[];
  open(sea?(town?.name||id.toUpperCase()):titleOf(s,id),
    `<div class="detail">${sea?'':photo(h?.type||tile)}<p>${esc(text)}</p></div>${actions.map(o=>actionHTML(o)).join('')}
     ${helpLink(sea?'ship':'rider')}${sea&&town?helpLink('port:'+town.id):h?helpLink('hazard'):b?.owner>=0?helpLink('building'):''}`);
 }
-function inspectCard(id){
- const actions=myTurn()&&!watching()?opts.filter(o=>o.card===id):[];
- open(cards[id]?.name||id,`<div class="detail">${photo(id)}<p>${esc(cardDetail(id))}</p></div>${actions.map(o=>actionHTML(o)).join('')}${helpLink('card:'+id)}${helpLink('hand')}`);
+function inspectCard(id,inspectOnly=false){
+ const actions=!inspectOnly&&seat()===viewedSeat()&&myTurn()&&!watching()&&!observingAI()?opts.filter(o=>o.card===id):[];
+ const title=cards[id]?.name||id,body=`<div class="detail">${photo(id)}<p>${esc(cardDetail(id))}</p></div>${actions.map(o=>actionHTML(o)).join('')}${helpLink('card:'+id)}${helpLink('hand')}`;
+ if(inspectOnly)return drill(title,body,'open-card');
+ open(title,body);
 }
 function undo(){
  cancelEffects();
  if(!history.length)return tell('No earlier decision in this session.');
- lastFilm=null;clips=[];
+ lastFilm=botResult=aiReview=null;aiPaused=false;clips=[];
  const prev=actor();
  const prior=history.pop();s=prior.state;
  if(lesson)lesson={...prior.lesson,paused:lesson.paused};
  manualSea=null;persist();render();
- if(mode==='hotseat'&&prev!==actor())handoff();
+ if(mode==='hotseat'&&!openHand&&prev!==actor())handoff();
 }
 function preview(e){
  if(!world||busy||modal.className||isBot())return;
@@ -563,17 +681,22 @@ document.addEventListener('keydown',e=>{
  }
 });
 function showBook(chapter='turn'){
- if(modal.querySelector('.token-sheet,.strategy-sheet'))drill('Player handbook',handbook(chapter,s,s?seat():0),'handbook-sheet');
- else open('Player handbook',handbook(chapter,s,s?seat():0),false,true);
+ const book=handbook(chapter,s?viewState():s,s?guideSeat():0);
+ if(modal.querySelector('.token-sheet,.strategy-sheet'))drill('Player handbook',book,'handbook-sheet');
+ else open('Player handbook',book,false,true);
  modal.querySelector('.sheet').classList.add('handbook-sheet');
  modal.querySelector('.sheet').classList.toggle('quiet',fast);
 }
-function components(type,id){
- const available=myTurn()&&!watching()&&!isBot()&&s.phase!=='end'?opts:[];
- const html=type==='station'?stationBoard(s,seat(),available,id,tip?.option):
-            type==='markets'?marketBoard(s,seat(),available,id):shippingBoard(s,seat(),available,id);
- open(type==='station'?s.players[seat()].name+' · Station':type==='markets'?'Markets':'Shipping',html,false,true);
+function components(type,id,viewed=viewedSeat()){
+ const available=viewed===seat()&&myTurn()&&!watching()&&!observingAI()&&s.phase!=='end'?opts:[];
+ const state=viewState();
+ const html=type==='station'?stationBoard(state,viewed,available,id,available.length?tip?.option:null):
+            type==='markets'?marketBoard(state,viewed,available,id):shippingBoard(state,viewed,available,id);
+ const title=type==='station'?s.players[viewed].name+' · Station':type==='markets'?'Markets':'Shipping';
+ if(modal.querySelector('.players-sheet'))drill(title,html,'station-sheet');
+ else open(title,html,false,true);
  const sheet=modal.querySelector('.sheet');
+ sheet.dataset.inspect=viewed;
  sheet.classList.add(type==='markets'?'market-sheet':type+'-sheet');
  sheet.classList.toggle('quiet',fast);
  const board=sheet.querySelector('.pb-surface');
@@ -610,9 +733,12 @@ document.addEventListener('click',e=>{
  }
  if(k==='home')return home();
  if(k==='help'||k==='handbook')return showBook(id||'turn');
- if(k==='tutorial')return open('Learn to play',introduction(read('tutorial')));
- if(k==='askRestart')return open('Restart tutorial?',`<p>This will replace only your tutorial progress. Your regular saved game is safe.</p>${cmd('beginLesson','Restart tutorial','undo','solid')}${cmd('close','Cancel','back','outline')}`);
- if(k==='beginLesson'){if(s)home();return loadLocal(tutorialGame())}
+ if(k==='tutorial')return open('Learn to play',introduction(read('tutorial'),openOption()));
+ if(k==='askRestart')return open('Restart tutorial?',`<p>This will replace only your tutorial progress. Your regular saved game is safe.</p>${openOption(s?openHand:read('tutorial')?.openHand)}${cmd('beginLesson','Restart tutorial','undo','solid')}${cmd('close','Cancel','back','outline')}`);
+ if(k==='beginLesson'){
+   const openHand=!!modal.querySelector('[name=openHand]')?.checked;
+   if(s)home();return loadLocal({...tutorialGame(),openHand});
+ }
  if(k==='continueLesson')return loadLocal(read('tutorial'),true);
  if(['practice','hotseat','online'].includes(k))return setup(k);
  if(k==='continue')return loadLocal(read('save'),true);
@@ -620,9 +746,39 @@ document.addEventListener('click',e=>{
  if(!s)return;
  if(busy&&['pick','confirm','hint','undo','site','sea'].includes(k))return tell('Finishing travel…');
  switch(k){
-   case 'learn':return explain(id);
+   case 'allSeats':
+     if(!openHand)return;
+     return drill('All players · Open hands',playersView({...s,actor:onStage()},viewedSeat(),seat(),botSeats()),'players-sheet');
+   case 'followSeat':return viewPlayer(onStage(),true);
+   case 'viewBoard':case 'viewSeat':
+     if(!openHand||!s.players[+id])return;
+     viewPlayer(+id);
+     if(k==='viewBoard')return components('station');
+     if(modal.className)hide();
+     return;
+   case 'openCard':{
+     const key=rest.slice(1).join(':');
+     if(openHand&&s.players[+rest[0]]?.hand.includes(key)){
+       inspectCard(key,true);modal.firstElementChild.dataset.inspect=+rest[0];
+     }
+     return;
+   }
+   case 'pace':
+     if(mode!=='practice'||!['normal','slow','step'].includes(id))return;
+     pace=id;aiPaused=false;
+     if(modal.className)hide();
+     if(observingAI())drawAI();
+     persist();queueBot();return;
+   case 'pauseAI':
+     if(!observingAI())return;
+     aiPaused=!aiPaused;drawAI();persist();queueBot();return;
+   case 'nextAI':
+     if(!observingAI())return;
+     if(busy||boardPlaying())return tell('Watch the move finish, or close the animation to move on.');
+     return stepBot();
+   case 'learn':return explain(id,guideSeat(el));
    case 'winning':
-     return drill('Paths to victory',strategyView(s,null,{focus:id,seat:seat()}),'strategy-sheet');
+     return drill('Paths to victory',strategyView(viewState(),null,{focus:id,seat:guideSeat(el)}),'strategy-sheet');
    case 'tableClose':return clearTable();
    case 'strategy':return showStrategy();
    case 'choosePath':
@@ -645,7 +801,7 @@ document.addEventListener('click',e=>{
      const clip=lesson?.rowan?.events[+id]?.replay;
      if(!clip||busy)return;
      // Reconstruct this decision from its snapshot, without changing the live table.
-     const record=recoverMove(clip,act(clip.before,clip.option.id));
+     const record=recoverMove(clip,act(clip.before,clip.option.id),openHand?1:0);
      reviewing=true;playThrough=false;
      $('panel').classList.add('observing');
      $('panel').innerHTML=observePanel(s,lesson,false,+id);
@@ -660,7 +816,7 @@ document.addEventListener('click',e=>{
    case 'autoBot':
      if(!watching()||!isBot())return;
      playThrough=!playThrough;
-     $('panel').innerHTML=observePanel(s,lesson,playThrough);
+     $('panel').innerHTML=observePanel(s,lesson,playThrough,null,openHand);
      if(playThrough&&!lesson.rowan?.events.length&&!boardPlaying())stepBot();else queueBot();
      return;
    case 'returnTurn':
@@ -683,7 +839,7 @@ document.addEventListener('click',e=>{
        ${clips.map((clip,i)=>cmd('recent:'+i,esc(clip.before.players[clip.seat].name+' · '+clip.moves[0].label),'undo','noteLine')).join('')}</details>`:'';
      return open('Turn history',replays+(lesson?.rowan?.events.length?cmd('recap','Review Rowan’s actions','eye','noteLine'):'')+'<ol class="events">'+s.log.slice().reverse().map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>');
    }
-   case 'markets':case 'shipping':case 'station':return components(k,id);
+   case 'markets':case 'shipping':case 'station':return components(k,id,el.closest('#panel .componentLink')?seat():guideSeat(el));
    case 'atlas':return open('Field guide',atlas(s),false,true);
    case 'card':return inspectCard(id);
    case 'site':return inspectSite(id);
@@ -692,9 +848,9 @@ document.addEventListener('click',e=>{
    case 'follow':manualSea=null;mapView();return world.follow();
    case 'overview':return world.overview();
    case 'sea':manualSea=!seeSea();mapView();return world.overview();
-   case 'undo':if(!net&&!isBot())undo();return;
+   case 'undo':if(!net&&!observingAI()&&!spectator)undo();return;
    case 'hint':{
-     if(net||isBot())return;
+     if(net||observingAI()||spectator)return;
      const choice=suggest(s,opts);
      if(choice)open('Suggested choice','<p>Rowan would play this choice. Select it to proceed.</p>'+actionHTML(choice));
      return;

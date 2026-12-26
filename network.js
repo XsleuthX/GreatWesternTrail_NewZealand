@@ -9,6 +9,7 @@ export function connectRoom(url,request,receive,failure){
       if(closed)return;
       let data;
       try{data=JSON.parse(e.data)}catch{socket.close();return}
+      if(data.type==='openHandNotice'){receive(data);return}
       if(data.type==='state'){
         request={type:'resume',room:data.room,token:data.token};
         attempt=0;delay=750;

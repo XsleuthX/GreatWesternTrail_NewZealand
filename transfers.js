@@ -33,7 +33,18 @@ const skills={
 // Cards leaving the hand retain their original slot even for a pair. A
 // replacement might have exactly the same name as the action just played.
 function leaving(p,q,count,played){
-  const target=played?[played]:q.discard.slice(p.discard.length);
+  let target=played?[played]:q.discard.slice(p.discard.length);
+  // Open rooms expose hands but mask discard piles. Match duplicate breeds
+  // against the remaining hand only when this was a straight discard.
+  if(!played&&target.includes(null)&&p.hand.length-q.hand.length===count&&
+      !p.hand.includes(null)&&!q.hand.includes(null)){
+    const kept=q.hand.slice();
+    target=p.hand.filter(id=>{
+      const index=kept.indexOf(id);
+      if(index===-1)return true;
+      kept.splice(index,1);return false;
+    });
+  }
   const used=new Set(),out=[];
   for(const id of target.slice(0,count)){
     const index=p.hand.findIndex((v,i)=>v===id&&!used.has(i));

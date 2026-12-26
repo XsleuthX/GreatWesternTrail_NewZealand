@@ -34,7 +34,7 @@ function button(cls,id,title,desc,inside,option=-1,spot=id){
  return `<button type="button" class="pb-cell ${cls}${option>=0?' pb-live':''}" data-piece="${esc(id)}" data-spot="${esc(spot)}" aria-label="${esc(title+' · '+desc)}" data-heading="${esc(title)}" data-hint="${esc(desc)}" ${option>=0?'data-offer="'+option+'"':''}>${inside}</button>`;
 }
 const nav=(s,seat,section)=>`<nav class="pb-tabs" aria-label="Station sections">
- ${[['board','Player board','home'],['collection','My tiles & goals','star'],['flock','Flock & table','people']].map(([id,label,k])=>cmd('station:'+id,label,k,id===section?'chosen':'')).join('')}
+ ${[['board','Player board','home'],['collection','Tiles & goals','star'],['flock','Flock & table','people']].map(([id,label,k])=>cmd('station:'+id,label,k,id===section?'chosen':'')).join('')}
  </nav>`;
 export function pathBoard(s){
  const vp={5:3,9:7,12:10,14:13,16:15};
@@ -46,11 +46,19 @@ export function pathBoard(s){
      ${vp[i]?pip('star',vp[i]):award[i]||''}</span>`;
  }).join('')}</div><p>Gold at 3 and 8. Gain a movement step at ${s.players.length===3?4:6}. At 11 choose another step or free passage. Only your highest star scores.</p>`;
 }
+function cardPile(title,zone,pile){
+ const heading=`<h3>${esc(title)} · ${pile.length}</h3><div class="pb-cards" data-spot="${zone}">`;
+ if(pile.some(k=>k==null))return heading+'Face down</div>';
+ const faces=pile.map((k,i)=>`<button data-do="card:${esc(k)}" data-spot="${zone}:${i}">${photo(k).replace('<img','<img data-token="card"')}${esc(k)}</button>`);
+ if(zone==='discard')faces.reverse();
+ return heading+(faces.join('')||'Empty')+'</div>';
+}
 function flock(s,seat){
  const p=s.players[seat];
  return `<div class="pb-flock"><div class="pb-tables">${s.players.map(q=>`<div style="--piece:${q.color}">${token}<strong>${esc(q.name)}</strong><span>${icon('goldcoin')}£${q.money}</span><span>${icon('card')}${q.hand.length}</span><span>${icon('map')}${q.pathfinder}</span><span>${icon('boat')}${q.posts.length} deliveries</span></div>`).join('')}</div>
- ${pathBoard(s)}<h3>Your hand</h3><div class="pb-cards" data-spot="hand">${p.hand.map((k,i)=>`<button data-do="card:${esc(k)}" data-spot="hand:${i}">${photo(k).replace('<img','<img data-token="card"')}${esc(k)}</button>`).join('')||'Empty'}</div>
- <h3>Discard pile · ${p.discard.length}</h3><div class="pb-cards" data-spot="discard">${p.discard.slice().reverse().map((k,i)=>`<button data-do="card:${esc(k)}" data-spot="discard:${p.discard.length-i-1}">${photo(k).replace('<img','<img data-token="card"')}${esc(k)}</button>`).join('')||'Empty'}</div>
+ ${pathBoard(s)}
+ ${cardPile(p.name+'’s hand','hand',p.hand)}
+ ${cardPile('Discard pile','discard',p.discard)}
  <p><span data-spot="deck">Draw pile · ${p.deck.length} face down.</span> When the pile runs out, the discards are shuffled back in.</p></div>`;
 }
 export function stationBoard(s,seat,options=[],section='board',suggested=null){

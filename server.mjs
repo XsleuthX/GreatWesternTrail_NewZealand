@@ -19,11 +19,11 @@ const publicFields=[
   'foresightA','foresightB','objectiveDisplay','harbourmasters','winners'
 ];
 
-function visibleState(s,seat){
+function visibleState(s,seat,openHand){
   if(!s)return null;
   const state=Object.fromEntries(publicFields.map(k=>[k,s[k]]));
   state.players=s.players.map(p=>({
-    ...p,deck:mask(p.deck),hand:p.id===seat?p.hand:mask(p.hand),
+    ...p,deck:mask(p.deck),hand:openHand||p.id===seat?p.hand:mask(p.hand),
     discard:p.id===seat?p.discard:mask(p.discard)
   }));
   state.pending=s.pending.map(({type})=>({type}));
@@ -82,8 +82,10 @@ export function createRoomServer({storage=process.env.ROOMS_DIR||defaultStorage,
   function snapshot(ws,room,move=null,foresightB){
     const {seat,token}=sessions.get(ws);
     const {code,revision,count,names,state}=room;
-    send(ws,{type:'state',room:code,token,seat,revision,count,names,move,foresightB,by:room.by??null,
-      state:visibleState(state,seat),options:state?choices(state,seat):[],
+    // Rooms saved before the open-hand option keep the original private rules.
+    const openHand=room.openHand===true;
+    send(ws,{type:'state',room:code,token,seat,revision,count,names,openHand,move,foresightB,by:room.by??null,
+      state:visibleState(state,seat,openHand),options:state?choices(state,seat):[],
       scores:state?.phase==='end'?state.players.map((_,i)=>score(state,i)):null});
   }
   function broadcast(room,move,foresightB){
@@ -128,7 +130,7 @@ export function createRoomServer({storage=process.env.ROOMS_DIR||defaultStorage,
       if(![2,3,4].includes(data.count))return error(ws,'Choose two to four players.',true);
       let code;
       do{code=makeCode()}while(existsSync(filename(code)));
-      room={code,revision:0,count:data.count,shuffle:data.shuffle===true,names:[],keys:[],state:null};
+      room={code,revision:0,count:data.count,shuffle:data.shuffle===true,openHand:data.openHand===true,names:[],keys:[],state:null};
     }else{
       room=load(typeof data.room==='string'?data.room.trim().toUpperCase():'');
       if(!room)return error(ws,'Room not found. Check the code.',true);
@@ -146,6 +148,11 @@ export function createRoomServer({storage=process.env.ROOMS_DIR||defaultStorage,
     }
     const seat=room.names.length;
     if(seat>=room.count)return error(ws,'The room is full.',true);
+    // An invitation alone doesn't take a seat or reveal cards. Confirm the
+    // host's visibility setting before adding this player and dealing hands.
+    if(data.type==='join'&&room.openHand===true&&data.acceptOpenHand!==true){
+      return send(ws,{type:'openHandNotice',room:code,openHand:true});
+    }
     const name=typeof data.name==='string'?data.name.replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,30):'';
     const token=randomBytes(24).toString('base64url');
     room.names.push(name||'Player '+(seat+1));
