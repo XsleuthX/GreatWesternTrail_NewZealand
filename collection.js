@@ -40,8 +40,8 @@ function objective(id,counts,place){
      <span class="co-count${seen>=need?' co-hit':''}" aria-label="${got} of ${need} visible">${got}/${need}</span>
    </span>`;
  }).join('');
- return `<details class="co-card co-${hue}" data-goal="${id}">
-  <summary>
+ return `<details class="co-card co-${hue}" data-goal="${id}"${locked?' data-spot="goal:'+id+'"':''}>
+  <summary${locked?' data-token="card"':''}>
     <span class="co-crest">${icon(symbol)}<span>${esc(c.name)}<strong>${esc(c.immediate)}</strong></span>${vp('+'+c.points)}</span>
     <span class="co-tasks">${lines}</span>
     <span class="co-ribbon">${esc(place)}${locked?`<strong>−${c.points} if missed</strong>`:''}<i>${icon('help')}</i></span>
@@ -56,21 +56,21 @@ const bonusFaces={cert:'certificate',wool:'bag',remove:'rock',dog:'Sheepdog',bir
   tokens:'exchange',token:'exchange',points:'gold',ferry:'Ferry',romney:'Romney',joker:'people'};
 const masterFaces={path:'Kotare',hazard:'flood',store:'home',goals:'book',cert:'certificate',
   build:'D',worker:'people',ferry:'Ferry'};
-const tile=(kind,art,name,value,rule)=>`<details class="co-piece co-${kind}">
-  <summary><span class="co-face">${face(art)}${value}</span>
+const tile=(kind,art,name,value,rule,index)=>`<details class="co-piece co-${kind}"${index!=null?' data-spot="'+kind+':'+index+'"':''}>
+  <summary><span class="co-face"${index!=null?' data-token="tile"':''}>${face(art)}${value}</span>
     <span class="co-tilelabel">${esc(name)}${icon('help')}</span></summary>
   <div class="co-tip">${esc(rule)}</div></details>`;
 
 function keepsakes(p){
- const hazards=p.hazards.map(t=>{
+ const hazards=p.hazards.map((t,i)=>{
    const rock=t.type==='rock';
    return tile('hazard',t.type,rock?'Rockfall':'Flood',vp(t.vp),
-     'A cleared '+(rock?'rockfall can add a Sheepdog':'flood can add a Ferry')+' while supplies last. Keep the tile for its printed points and objectives.');
+     'A cleared '+(rock?'rockfall can add a Sheepdog':'flood can add a Ferry')+' while supplies last. Keep the tile for its printed points and objectives.',i);
  });
- const bonuses=p.bonuses.map(t=>tile('bonus',bonusFaces[t.type]||'star',t.name,vp(t.vp),
-   'This bonus was bought from a completed row. Its printed points count at the end. Buying the tile is the only time to take its immediate reward.'));
- const officers=p.masters.map(id=>tile('master',masterFaces[id],'Harbourmaster',
-   '<span class="co-anchor">'+icon('boat')+'</span>',masters[id][1]+' at final scoring. Appointment reward if taken · '+masters[id][0]+'.'));
+ const bonuses=p.bonuses.map((t,i)=>tile('bonus',bonusFaces[t.type]||'star',t.name,vp(t.vp),
+   'This bonus was bought from a completed row. Its printed points count at the end. Buying the tile is the only time to take its immediate reward.',i));
+ const officers=p.masters.map((id,i)=>tile('master',masterFaces[id],'Harbourmaster',
+   '<span class="co-anchor">'+icon('boat')+'</span>',masters[id][1]+' at final scoring. Appointment reward if taken · '+masters[id][0]+'.',i));
  const empty=(art,name,text)=>tile('empty',art,name,'',text);
  return `<div class="co-tiles">
    ${hazards.join('')||empty('rock','Hazards','Clear a flood or rockfall to take its tile. It scores the points on its shield.')}
@@ -85,8 +85,8 @@ function buildings(s,p){
    const site=placed.find(([,b])=>b.tile===id)?.[0];
    const state=site?'Built':p.available.includes(id)?'Supply':'Replaced';
    const label=site?'On the trail at '+site+'. ':state==='Replaced'?'This tile was upgraded. Only its replacement scores. ':'Use the workshop to build or upgrade. ';
-   return `<details class="co-piece co-building" data-stock="${state}">
-    <summary><span class="co-face">${photo(id)}<b>${id}</b>${vp(points)}</span>
+   return `<details class="co-piece co-building" data-stock="${state}" data-spot="building:${id}">
+    <summary><span class="co-face" data-token="tile">${photo(id)}<b>${id}</b>${vp(points)}</span>
     <span class="co-tilelabel"><span>${icon('people')}${crafts}</span>${state}${icon('help')}</span></summary>
     <div class="co-tip">${label}${esc(designActions[id])}. ${fee?'A passing rival owes up to £'+fee+'.':''}</div></details>`;
  }).join('')}</div>`;

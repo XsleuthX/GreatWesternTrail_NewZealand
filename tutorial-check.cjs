@@ -66,6 +66,15 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
     const next=await page.evaluate(()=>{
       const el=k=>document.querySelector('[data-do="'+k+'"]');
       const save=()=>JSON.parse(localStorage.getItem('trail.nz.1.tutorial'));
+      const board=document.querySelector('#demonstration:not([hidden])');
+      if(board){
+        const parts=board.querySelectorAll('.tt-chapter button').length;
+        for(let i=0;i<Math.max(1,parts);i++){
+          if(i)el('filmPart:'+i).click();
+          const missing=board.querySelector('.tt-window[data-anchored="false"]');
+          if(missing)throw Error('Unmapped piece for '+board.dataset.move+' at '+missing.dataset.board+' '+missing.dataset.spot);
+        }
+      }
       if(el('returnTurn')){el('returnTurn').click();return {bot:true}}
       if(save().state.phase==='end')return {end:true};
       const review=document.querySelector('[data-do^="answer:"]');
@@ -81,7 +90,13 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
     if(next.review){
      checkpoints.push(next.review);await shot('tutorial-'+next.review);
      await click('answer:'+next.review+':0');await page.locator('.reason').waitFor();
-     await click('close');continue;
+     await click('close');
+     if(next.review==='delivery'){
+       await page.locator('.strategy-sheet').waitFor();
+       assert.equal(await page.locator('.vp-plan').count(),5);
+       await shot('tutorial-paths');await click('choosePath:open');
+     }
+     continue;
     }
     if(!next.bot){
       if(next.index<opening.length)assert.equal(next.rec,opening[next.index].id);

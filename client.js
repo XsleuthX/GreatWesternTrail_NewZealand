@@ -16,6 +16,8 @@ import {handbook,onBookClick} from './handbook.js';
 import {describeMove} from './moments.js';
 import {observePanel,turnNotes,recordStep,practicePanel} from './observe.js';
 import {stage,celebrate,cancelEffects,scoreCeremony,scoreHeading} from './motion.js';
+import {boardPaused,boardPlaying,onScreenMove,stopBoard,toggleFilm,selectFilmPart,playBoard,previewBoard,teachingMove,recoverMove} from './playback.js';
+import {strategyView,strategyNote,strategyPick,rowanInsight,strategyFinish} from './strategy.js';
 const $=id=>document.getElementById(id);
 const app=$('app'),modal=$('dialog'),notice=$('notice');
 const read=(key,fallback=null)=>{try{return JSON.parse(localStorage.getItem('trail.nz.1.'+key))??fallback}catch{return fallback}};
@@ -24,9 +26,10 @@ const serverDefault=location.hostname.endsWith('.github.io')?'':location.protoco
 let s,mode,opts=[],world,manualSea=null,markers={},lastPoints={},net=null,remote=null;
 let busy=false,aiTimer,noticeTimer,confirmId=null,history=[],boardMode=read('board',false);
 let lesson=null,tip=null,playThrough=false,botResult=null,submitted=null;
+let lastFilm=null,boardTimer,arrive=null,reviewing=false,autoBoards=read('autoBoards',true);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let fast=read('fast',false)||reduced.matches;
-reduced.addEventListener('change',e=>{if(e.matches){fast=true;cancelEffects()}});
+reduced.addEventListener('change',e=>{if(e.matches){fast=true;cancelEffects();closeFilm()}});
 const actor=()=>s.actor??s.active;
 const player=()=>s.players[actor()];
 const seat=()=>net?remote.seat:mode==='practice'||lesson?0:actor();
@@ -40,12 +43,14 @@ const point=(label,k,n)=>`<button class="resource${lessonFocus(tip)===k?' teachi
 const tools=(key,label,i)=>cmd(key,'',i,'iconbtn',label);
 function tell(text){notice.textContent=text;notice.classList.add('show');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.classList.remove('show'),3500)}
 function hide(){
+  boardPaused(false);
   world?.preview?.();
   modal.innerHTML='';modal.className='';confirmId=null;
   app.inert=false;
   if(s&&world)queueBot();
 }
 function open(title,content,locked=false,wide=false){
+  boardPaused(true);
   clearTimeout(aiTimer);
   app.inert=true;
   modal.className='open'+(locked?' lock':'');
@@ -57,6 +62,7 @@ function open(title,content,locked=false,wide=false){
 const crest=`<svg class="crest" viewBox="0 0 126 54" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
   <circle cx="84" cy="17" r="12" fill="currentColor" stroke="none"/><path d="M3 42h120M17 48h85M7 38 39 7l21 21 8-9 22 19m-39-1 8-9m28 7 9-9 20 12M25 22l11-4 7 5 4-7M21 37h45m9 11 11-1"/></svg>`;
 function home(){
+  clearTimeout(boardTimer);stopBoard();lastFilm=arrive=null;
   cancelEffects();playThrough=false;botResult=submitted=null;
   clearTimeout(aiTimer);net?.close();net=remote=null;
   world?.dispose();world=null;busy=false;manualSea=null;
@@ -141,16 +147,22 @@ function join(url,request){
 }
 function loadLocal(save,resuming=false){
   hide();s=save.state;mode=save.mode;lesson=save.lesson??null;tip=null;history=[];
+  lastFilm=lesson?recoverMove(save.replay,s):null;
   mount();render();persist();
+  if(lastFilm&&watching()&&autoBoards&&!lesson.paused)replayMove(true);
   if(resuming&&mode==='hotseat'&&s.phase!=='end')handoff();
 }
-function persist(){if(!net&&!write(lesson?'tutorial':'save',{mode,state:s,lesson}))tell('Storage is unavailable. Keep this tab open to continue playing.')}
+function persist(){
+ const replay=lesson&&lastFilm?{before:lastFilm.before,option:lastFilm.option}:undefined;
+ if(!net&&!write(lesson?'tutorial':'save',{mode,state:s,lesson,replay}))tell('Storage is unavailable. Keep this tab open to continue playing.');
+}
 function mount(){
   app.innerHTML=`<main class="game${lesson?' tutorial':''}">
     <header id="header"></header>
     <section class="view">
       <div id="scene"></div><div id="pins"></div>
       <div id="crumb"></div><div id="cam"></div><div id="message"></div><div id="activity" role="status" aria-live="polite" aria-atomic="true"></div>
+      ${lesson?'<div id="demonstration" role="region" aria-label="Piece movements" hidden></div><div id="returnDemo"></div>':''}
     </section>
     <aside id="panel"></aside><section id="tray"></section>
   </main>`;
@@ -160,7 +172,7 @@ function createRenderer(){
   cancelEffects();
   world?.dispose();busy=false;app.classList.remove('busy');lastPoints={};
   const callbacks={onProject(points){lastPoints=points;position()},
-    onBusy(b){busy=b;app.classList.toggle('busy',b);if(!b&&s)queueBot()}};
+    onBusy(b){busy=b;app.classList.toggle('busy',b);if(!b&&s){const ready=arrive;arrive=null;ready?.();queueBot()}}};
   if(!boardMode)try{
     world=createWorld($('scene'),callbacks);
     return;
@@ -236,7 +248,7 @@ function optionList(options=opts){
 function guidedOptions(){
  const rest=opts.filter(o=>o!==tip.option);
  const alternatives=rest.length?`<details class="others" ${tip.opening?'':'open'}><summary>Other choices (${rest.length})</summary>${optionList(rest)}</details>`:'';
- return `${lessonPane(tip)}<div class="recommendedLabel">${icon('star')}Suggested action</div>${actionHTML(tip.option)}${componentLink()}${alternatives}`;
+ return `${lessonPane(tip)}<div class="recommendedLabel">${icon('star')}Suggested action</div>${actionHTML(tip.option)}${componentLink()}${strategyNote(s,lesson,opts,tip)}${alternatives}`;
 }
 function componentLink(){
  const has=re=>opts.some(o=>re.test(o.id));
@@ -252,12 +264,28 @@ function review(key){
  if(!lesson||!availableReviews(s).includes(key))return;
  lesson={...lesson,checks:{...lesson.checks,[key]:true}};persist();
  open(reviews[key].title,quiz(s,lesson,key));
+ if(key==='delivery'&&!lesson.path&&!lesson.pathOffered){
+   const next=modal.querySelector('.lessonReview [data-do="close"]');
+   next.outerHTML=cmd('strategy','Compare paths to victory','star','solid vpAfter');
+ }
 }
-function render(move=null){
+function showStrategy(){
+ if(!lesson)return;
+ if(s.players[0].trips&&!lesson.pathOffered){lesson={...lesson,pathOffered:true};persist()}
+ open('Paths to victory',strategyView(s,lesson)+(s.phase!=='end'?cmd('choosePath:open','Keep exploring without a focus','map','outline'):''),false,true);
+ modal.querySelector('.sheet').classList.add('strategy-sheet');
+}
+function render(move=null,showing=false){
  if(!world||!s)return;
+ reviewing=false;
+ clearTimeout(boardTimer);stopBoard();arrive=null;
  opts=net?remote.options:choices(s);
  const watch=watching();
  tip=watch?null:coach(s,lesson,opts);
+ const focusPick=tip&&strategyPick(s,lesson,opts,tip);
+ if(focusPick&&focusPick.option!==tip.option){
+   tip={...coach(s,lesson,[focusPick.option]),alternative:tip.option};
+ }
  const p=watch?s.players[1]:player(),mine=s.players[seat()],stats=(watch||isBot())?p:mine,end=s.phase==='end';
  const phase=pending()==='firstDisc'?'Pathfinder':s.phase==='first'?'Getting started':s.phase==='move'?'A · Movement':end?'Final scores':p.pos==='Wellington'?'Wellington':'B · Location';
  const local=s.buildings[p.pos],title=s.prompt||titleOf(s,p.pos);
@@ -289,6 +317,13 @@ function render(move=null){
  document.querySelectorAll('#tray .card').forEach((el,i)=>el.classList.toggle('teaching',focus.includes(mine.hand[i])));
  $('message').textContent=watch?'':(tip&&lesson.last)||s.log.at(-1)||'';
  mapView(move);
+ if(lesson){
+   $('returnDemo').innerHTML=lastFilm&&!lesson.paused?cmd('filmReplay','Replay move','undo','tt-reopen'):'';
+   if(!showing&&!watch&&!end&&autoBoards&&tip){
+     if(busy)arrive=()=>previewBoard(s,tip,fast);
+     else previewBoard(s,tip,fast);
+   }
+ }
  if(watch){queueBot();return}
  if(end){showScore();return}
  const check=lesson&&nextReview(s,lesson);
@@ -305,6 +340,7 @@ function run(o,automatic=false){
  const old=s,before=stage(seat());
  try{s=act(s,o.id)}catch(err){tell(err.message);console.error(err);return}
  const result=describeMove(old,o,s);
+ if(automatic&&lesson)result.insight=rowanInsight(old,o,s);
  if(!automatic){
    history.push({state:old,lesson});if(history.length>30)history.shift();
    if(lesson)lesson=afterChoice(lesson,old,o,s);
@@ -314,15 +350,43 @@ function run(o,automatic=false){
    if(automatic)lesson=recordStep(lesson,old,o,s,result,!isBot());
    else if(isBot())lesson={...lesson,watching:true,rowan:{turn:s.turn,events:[]}};
  }
+ lastFilm=lesson&&!lesson.paused?teachingMove(old,o,s,result):null;
+ if(automatic&&lastFilm)lesson.rowan.events.at(-1).replay={before:old,option:o};
  persist();
- render(o.path?.length>1?{player:old.active,path:o.path,sea:!!o.sea}:null);
+ render(o.path?.length>1?{player:old.active,path:o.path,sea:!!o.sea}:null,!!lastFilm&&autoBoards);
  if(mode==='hotseat'&&actor()!==(old.actor??old.active)&&s.phase!=='end'){cancelEffects();handoff();return}
  present(before,o,old,result);
 }
 function present(before,o,old,result){
  if(s.phase==='end'&&!watching())return;
  if(!fast)world.celebrate?.(o,old,s);
+ if(lastFilm&&autoBoards){
+    if(busy)arrive=()=>replayMove();else replayMove();
+    return;
+ }
  celebrate(before,old,s,o,result,{fast,watch:watching()&&old.actor===1});
+}
+function closeFilm(){
+ clearTimeout(boardTimer);stopBoard();arrive=null;
+ if(reviewing&&s)return render(null,true);
+ if(s)queueBot();
+}
+function replayMove(stopped=false,record=lastFilm){
+ if(!record||!lesson||busy)return;
+ clearTimeout(boardTimer);clearTimeout(aiTimer);cancelEffects();
+ const current=lastFilm;
+ const done=()=>{
+   if(!s||current!==lastFilm)return;
+   if(!reviewing&&!watching()&&autoBoards){
+     boardTimer=setTimeout(()=>{
+       if(current!==lastFilm||modal.className||boardPlaying())return;
+       if(tip)previewBoard(s,tip,fast);else stopBoard();
+     },fast?2200:1450);
+   }
+   queueBot();
+ };
+ playBoard(record,{fast,onEnd:done,stopped});
+ if(fast||stopped)done();
 }
 function stepBot(){
  clearTimeout(aiTimer);
@@ -334,7 +398,7 @@ function stepBot(){
 function queueBot(){
  clearTimeout(aiTimer);
  if(!world||!s||!isBot()||busy||modal.className)return;
- if(lesson&&(!playThrough||document.hidden))return;
+ if(lesson&&(!playThrough||document.hidden||boardPlaying()))return;
  const last=lesson?.rowan?.events.at(-1);
  const duration=last?Math.max(3600,(last.title.length+last.detail.length+last.why.length)*31):1450;
  aiTimer=setTimeout(stepBot,lesson?duration:fast?160:1500);
@@ -364,7 +428,7 @@ function showScore(){
  const winners=s.players.filter((_,i)=>totals[i].total===best);
  cancelEffects();
  open('Final scores',`${scoreHeading(winners,best)}
- ${lesson?finishLesson(s,lesson,totals[0]):''}
+ ${lesson?finishLesson(s,lesson,totals[0])+strategyFinish(s,lesson):''}
  <div class="scroll"><table><thead><tr><th>Category</th>${s.players.map(p=>'<th>'+esc(p.name)+'</th>').join('')}</tr></thead>
  <tbody>${Object.keys(totals[0].rows).map(key=>'<tr><td>'+esc(key)+'</td>'+totals.map(t=>'<td>'+t.rows[key]+'</td>').join('')+'</tr>').join('')}
  <tr><th>Total</th>${totals.map(t=>'<th>'+t.total+'</th>').join('')}</tr></tbody></table></div>
@@ -376,6 +440,7 @@ function menu(){
  open('Game menu',`<div class="menu">
    <p>${net?'Room '+esc(remote.room)+' · '+esc(s.players[seat()].name):(lesson?'Tutorial':'Local')+' autosave · Turn '+s.turn}</p>
    ${lesson?cmd('notes','Tutorial notebook','book','outline')+(s.phase!=='end'?cmd('toggleTips',lesson.paused?'Resume tips':'Pause tips',lesson.paused?'next':'pause','outline'):'')+cmd('askRestart','Restart tutorial','undo','outline'):''}
+   ${lesson?cmd('strategy','Paths to victory','star','outline')+cmd('autoBoards',autoBoards?'Stop opening boards automatically':'Open boards automatically','eye','outline'):''}
    ${cmd('fast',fast?'Enable action animations':'Reduce motion',fast?'follow':'fast','outline')}
    ${cmd('board',boardMode?'Switch to 3D':'Switch to overhead board','map','outline')}
    ${cmd('log','Turn history','log','outline')}
@@ -400,6 +465,7 @@ function inspectCard(id){
 function undo(){
  cancelEffects();
  if(!history.length)return tell('No earlier decision in this session.');
+ lastFilm=null;
  const prev=actor();
  const prior=history.pop();s=prior.state;
  if(lesson)lesson={...prior.lesson,paused:lesson.paused};
@@ -455,7 +521,7 @@ document.addEventListener('click',e=>{
  if(e.target===modal&&!modal.classList.contains('lock'))return hide();
  const el=e.target.closest('[data-do]');if(!el)return;
  const [k,...rest]=el.dataset.do.split(':'),id=rest.join(':');
- if(k==='close')return hide();
+ if(k==='close')return modal.querySelector('.vpAfter')?showStrategy():hide();
  if(k==='home')return home();
  if(k==='help'||k==='handbook')return showBook(id||'turn');
  if(k==='tutorial')return open('Learn to play',introduction(read('tutorial')));
@@ -468,6 +534,31 @@ document.addEventListener('click',e=>{
  if(!s)return;
  if(busy&&['pick','confirm','hint','undo','site','sea'].includes(k))return tell('Finishing travel…');
  switch(k){
+   case 'strategy':return showStrategy();
+   case 'choosePath':
+     if(!lesson||!['shepherd','shearer','builder','sailor','explorer','open'].includes(id))return;
+     lesson={...lesson,path:id==='open'?null:id,paused:false};
+     hide();persist();render();
+     if(watching()&&lastFilm&&autoBoards)replayMove(true);
+     return;
+   case 'autoBoards':
+     autoBoards=!autoBoards;write('autoBoards',autoBoards);hide();closeFilm();
+     if(autoBoards&&!lesson.paused){if(watching())replayMove(true);else if(tip)previewBoard(s,tip,fast)}
+     return;
+   case 'filmReplay':return replayMove(false,onScreenMove()||lastFilm);
+   case 'reviewMove':{
+     const clip=lesson?.rowan?.events[+id]?.replay;
+     if(!clip||busy)return;
+     // Reconstruct this decision from its snapshot, without changing the live table.
+     const record=recoverMove(clip,act(clip.before,clip.option.id));
+     reviewing=true;playThrough=false;
+     $('panel').classList.add('observing');
+     $('panel').innerHTML=observePanel(s,lesson,false,+id);
+     hide();return replayMove(false,record);
+   }
+   case 'filmPause':return toggleFilm();
+   case 'filmPart':clearTimeout(aiTimer);clearTimeout(boardTimer);selectFilmPart(+id);queueBot();return;
+   case 'filmClose':return closeFilm();
    case 'notes':if(lesson)open('Tutorial notebook',notebook(s,lesson,tip));return;
    case 'recap':if(lesson?.rowan)open('Rowan’s turn · '+lesson.rowan.turn,turnNotes(lesson.rowan));return;
    case 'stepBot':if(watching()&&!busy)stepBot();return;
@@ -475,7 +566,7 @@ document.addEventListener('click',e=>{
      if(!watching()||!isBot())return;
      playThrough=!playThrough;
      $('panel').innerHTML=observePanel(s,lesson,playThrough);
-     if(playThrough&&!lesson.rowan?.events.length)stepBot();else queueBot();
+     if(playThrough&&!lesson.rowan?.events.length&&!boardPlaying())stepBot();else queueBot();
      return;
    case 'returnTurn':
      if(!watching()||isBot()||busy)return;
@@ -490,7 +581,7 @@ document.addEventListener('click',e=>{
      return;
    }
    case 'menu':return menu();
-   case 'fast':fast=!fast;write('fast',fast);cancelEffects();hide();return tell(fast?'Reduced motion enabled.':'Action animations enabled.');
+   case 'fast':fast=!fast;write('fast',fast);cancelEffects();hide();closeFilm();return tell(fast?'Reduced motion enabled.':'Action animations enabled.');
    case 'board':boardMode=!boardMode;write('board',boardMode);hide();createRenderer();return render();
    case 'log':return open('Turn history',(lesson?.rowan?.events.length?cmd('recap','Review Rowan’s actions','eye','noteLine'):'')+'<ol class="events">'+s.log.slice().reverse().map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>');
    case 'markets':case 'shipping':case 'station':return components(k,id);

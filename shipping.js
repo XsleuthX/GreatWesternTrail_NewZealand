@@ -16,7 +16,7 @@ const ram='<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M5 7C
 const at=([x,y])=>'left:'+x/25.92+'%;top:'+y/12.96+'%';
 const playerName=p=>'<span class="sh-name">'+disc(p) +esc(p.name)+'</span>';
 function disc(p,n=1,kind='disc'){
-  return `<i class="sh-token sh-${kind}" style="--peg:${p.color}" aria-hidden="true">${kind==='ship'?icon('boat'):n>1?n:''}</i>`;
+  return `<i class="sh-token sh-${kind}" data-token="${p.id}" style="--peg:${p.color}" aria-hidden="true">${kind==='ship'?icon('boat'):n>1?n:''}</i>`;
 }
 const where=(players,id)=>players.flatMap(p=>{
   const n=p.posts.filter(x=>x===id).length;
@@ -37,8 +37,8 @@ function reward(q){
 function pick(options,o,text){
   return cmd('pick:'+options.indexOf(o),esc(text),'next','solid');
 }
-function piece(id,cls,style,label,body,detail){
-  return `<button type="button" class="sh-piece ${cls}" data-sh-piece="${id}" aria-pressed="false" aria-controls="sh-inspect" title="${esc(label)}" aria-label="${esc(label)}" style="${style}">${body}</button><template data-sh-info="${id}">${detail}</template>`;
+function piece(id,cls,style,label,body,detail,spot=''){
+  return `<button type="button" class="sh-piece ${cls}" data-sh-piece="${id}"${spot?' data-spot="'+spot+'"':''} aria-pressed="false" aria-controls="sh-inspect" title="${esc(label)}" aria-label="${esc(label)}" style="${style}">${body}</button><template data-sh-info="${id}">${detail}</template>`;
 }
 function readout(title,tip,pieces,actions=''){
   return `<div class="sh-label"><b>${esc(title)}</b><div>${pieces}</div></div><div class="sh-text">${tip}</div>${actions?'<div class="sh-actions">'+actions+'</div>':''}`;
@@ -73,7 +73,7 @@ function postPiece(s,p,q,options){
   const detail=readout(q.label,esc(info)+(occupants?'<div class="sh-owners">'+occupants+'</div>':''),
     (q.dark?'Either corner':'White first')+(q.vp?' · '+q.vp+' VP':''),actions);
   const top=`<span class="sh-tariff">${red(q.cost)}${reward(q)}${vp(q.vp)}</span>`;
-  const stack=`<span class="sh-socket ${q.dark?'sh-dark':''}"><span class="sh-well">${used.map(({p,n})=>disc(p,n)).join('')||(!open?lock:'')}</span></span>`;
+  const stack=`<span class="sh-socket ${q.dark?'sh-dark':''}"><span class="sh-well" data-spot="post:${q.id}">${used.map(({p,n})=>disc(p,n)).join('')||(!open?lock:'')}</span></span>`;
   const stamp=`<span class="sh-number">${q.sea?'<small>'+q.sea.toUpperCase()+'</small>':''}${q.n}${q.repeat?'<small>∞</small>':''}</span>`;
   const classes='sh-post'+(o?' sh-legal':'')+(onDeck?' sh-selected':'')+(!open?' sh-locked':'')+(q.wool?' sh-wool':'')+(logged?' sh-placed':'');
   return piece(q.id,classes,'',label,top+stack+stamp,detail);
@@ -106,7 +106,7 @@ function harbourPiece(s,p,h,options){
   const post=posts.find(q=>q.sea===h.id);
   const cost=post?(post.wool?fleece:ram)+post.n:red(h.cost)+vp(h.vp);
   const tile=`<span class="sh-portLabel"><strong>${h.id.toUpperCase()}</strong>${cost}</span>
-    <span class="sh-berth">${placed.map(x=>disc(x,1,medium?'disc':'house')).join('')|| (medium?anchor:icon('home'))}</span>`;
+    <span class="sh-berth" data-spot="port:${h.id}">${placed.map(x=>disc(x,1,medium?'disc':'house')).join('')|| (medium?anchor:icon('home'))}</span>`;
   return piece('port-'+h.id,'sh-port'+(action.length?' sh-legal':'')+(open?' sh-placed':'')+(placing?' sh-selected':''),at(islands[h.id]),label,tile,detail);
 }
 function chart(s,p,options){
@@ -114,12 +114,13 @@ function chart(s,p,options){
   const spaces=Object.entries(boardTrace.water).map(([id,coords])=>{
     const ships=s.players.filter(x=>x.ship===id);
     const action=options.find(o=>o.id==='sail:'+id);
-    if(!ships.length&&!action)return '';
+    // Empty spaces are passive anchors for the tutorial's sailing animation.
+    if(!ships.length&&!action)return `<span aria-hidden="true" data-spot="water:${id}" style="position:absolute;pointer-events:none;width:22px;height:22px;transform:translate(-50%,-50%);${at(coords)}"></span>`;
     const label=id==='dock'?'Departure dock':'Sea space '+id.toUpperCase();
     const body=ships.map(x=>disc(x,1,'ship')).join('')||String(action.steps);
     const desc=ships.map(playerName).join(' ')+(action?' Sail here without upgrading.':'');
     const detail=readout(label,desc,action?action.steps+' sailing step'+(action.steps===1?'':'s'):'Current position',action?pick(options,action,'Sail here'):'');
-    return piece('water-'+id,'sh-site'+(action?' sh-legal':''),at(coords),label+' · '+(action?action.detail:ships.map(x=>x.name).join(', ')),body,detail);
+    return piece('water-'+id,'sh-site'+(action?' sh-legal':''),at(coords),label+' · '+(action?action.detail:ships.map(x=>x.name).join(', ')),body,detail,'water:'+id);
   }).join('');
   return `<div class="sh-mapWindow"><div class="sh-map" dir="ltr">${photo('map','sh-chart')}${pins}${spaces}</div></div>`;
 }

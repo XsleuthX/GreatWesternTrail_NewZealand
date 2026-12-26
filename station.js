@@ -26,32 +26,32 @@ const effect={
  cert1:'Pay £4 to add one permanent certificate to each Wellington sale.',
  cert2:'Add one permanent certificate to every Wellington sale.'
 };
-const token='<i class="pb-disc" aria-hidden="true"></i>';
-const house='<i class="pb-house" aria-hidden="true"></i>';
-const pip=(key,text='')=>`<span class="pb-pip">${icon(key)}${text}</span>`;
+const token='<i class="pb-disc" data-token="disc" aria-hidden="true"></i>';
+const house='<i class="pb-house" data-token="house" aria-hidden="true"></i>';
+const pip=(key,text='',spot='')=>`<span class="pb-pip"${spot?' data-spot="'+spot+'"':''}>${icon(key)}${text}</span>`;
 const pairBadge=[['bag','1∞'],['star','2'],null,['star','4'],null,['exchange','1'],['goldcoin','3'],['gold','1'],['certificate','1∞']];
-function button(cls,id,title,desc,inside,option=-1,extra=''){
- return `<button type="button" class="pb-cell ${cls}${option>=0?' pb-live':''}" data-piece="${esc(id)}" aria-label="${esc(title+' · '+desc)}" data-heading="${esc(title)}" data-hint="${esc(desc)}" ${option>=0?'data-offer="'+option+'"':''} ${extra}>${inside}</button>`;
+function button(cls,id,title,desc,inside,option=-1,spot=id){
+ return `<button type="button" class="pb-cell ${cls}${option>=0?' pb-live':''}" data-piece="${esc(id)}" data-spot="${esc(spot)}" aria-label="${esc(title+' · '+desc)}" data-heading="${esc(title)}" data-hint="${esc(desc)}" ${option>=0?'data-offer="'+option+'"':''}>${inside}</button>`;
 }
 const nav=(s,seat,section)=>`<nav class="pb-tabs" aria-label="Station sections">
  ${[['board','Player board','home'],['collection','My tiles & goals','star'],['flock','Flock & table','people']].map(([id,label,k])=>cmd('station:'+id,label,k,id===section?'chosen':'')).join('')}
  </nav>`;
-function pathBoard(s){
+export function pathBoard(s){
  const vp={5:3,9:7,12:10,14:13,16:15};
  const award={3:pip('gold','1'),8:pip('gold','1'),11:pip('path','?'),[s.players.length===3?4:6]:pip('path','+1')};
  return `<h3>Pathfinder</h3><div class="pb-path">${photo('Kotare')}${Array.from({length:17},(_,i)=>{
    const occupants=s.players.filter(q=>q.discs.length<sockets.length&&q.pathfinder===i);
    const title=occupants.map(q=>q.name).join(', ')||'Empty';
-   return `<span class="pb-stop" title="${esc(title)} · ${i}"><b>${i}</b><em>${occupants.map(q=>'<i class="pb-disc" style="--piece:'+q.color+'" title="'+esc(q.name)+'"></i>').join('')}</em>
+   return `<span class="pb-stop" title="${esc(title)} · ${i}"><b>${i}</b><em data-spot="path:${i}">${occupants.map(q=>'<i class="pb-disc" data-token="'+q.id+'" style="--piece:'+q.color+'" title="'+esc(q.name)+'"></i>').join('')}</em>
      ${vp[i]?pip('star',vp[i]):award[i]||''}</span>`;
  }).join('')}</div><p>Gold at 3 and 8. Gain a movement step at ${s.players.length===3?4:6}. At 11 choose another step or free passage. Only your highest star scores.</p>`;
 }
 function flock(s,seat){
  const p=s.players[seat];
  return `<div class="pb-flock"><div class="pb-tables">${s.players.map(q=>`<div style="--piece:${q.color}">${token}<strong>${esc(q.name)}</strong><span>${icon('goldcoin')}£${q.money}</span><span>${icon('card')}${q.hand.length}</span><span>${icon('map')}${q.pathfinder}</span><span>${icon('boat')}${q.posts.length} deliveries</span></div>`).join('')}</div>
- ${pathBoard(s)}<h3>Your hand</h3><div class="pb-cards">${p.hand.map(k=>`<button data-do="card:${esc(k)}">${photo(k)}${esc(k)}</button>`).join('')||'Empty'}</div>
- <h3>Discard pile · ${p.discard.length}</h3><div class="pb-cards">${p.discard.slice().reverse().map(k=>`<button data-do="card:${esc(k)}">${photo(k)}${esc(k)}</button>`).join('')||'Empty'}</div>
- <p>Draw pile · ${p.deck.length} face down. When the pile runs out, the discards are shuffled back in.</p></div>`;
+ ${pathBoard(s)}<h3>Your hand</h3><div class="pb-cards" data-spot="hand">${p.hand.map((k,i)=>`<button data-do="card:${esc(k)}" data-spot="hand:${i}">${photo(k).replace('<img','<img data-token="card"')}${esc(k)}</button>`).join('')||'Empty'}</div>
+ <h3>Discard pile · ${p.discard.length}</h3><div class="pb-cards" data-spot="discard">${p.discard.slice().reverse().map((k,i)=>`<button data-do="card:${esc(k)}" data-spot="discard:${p.discard.length-i-1}">${photo(k).replace('<img','<img data-token="card"')}${esc(k)}</button>`).join('')||'Empty'}</div>
+ <p><span data-spot="deck">Draw pile · ${p.deck.length} face down.</span> When the pile runs out, the discards are shuffled back in.</p></div>`;
 }
 export function stationBoard(s,seat,options=[],section='board',suggested=null){
  const p=s.players[seat],e=s.pending[0]?.type;
@@ -68,12 +68,12 @@ export function stationBoard(s,seat,options=[],section='board',suggested=null){
    const hint=effect[id]||aux[row]?.[3]+' '+(p.aux[row]===0?'Lift one disc to unlock the single action.':p.aux[row]===1?'Lift the remaining disc for a double action where allowed.':'Double action unlocked where allowed.');
    const info=(slot.dark?'Dark':'White')+' corners. '+(covered?hint+(legal<0&&offer?' This slot is unavailable for this placement.':''):'Uncovered. '+(row>=0?hint:'This benefit is already in effect.'));
    return button('pb-socket '+(slot.dark?'dark':'white')+(covered?' covered':' free'),id,slot.label,info,
-     `<i class="pb-well">${key?icon(key):''}<b>${n}</b></i>${covered?token:''}${price?'<small class="pb-price">'+price+'</small>':''}`,legal);
+     `<i class="pb-well">${key?icon(key):''}<b>${n}</b></i>${covered?token:''}${price?'<small class="pb-price">'+price+'</small>':''}`,legal,'disc:'+id);
  }
  const auxiliaries=aux.map(([kind,key,cost,text],i)=>{
    const action=ix('aux:'+kind+':1'),double=ix('aux:'+kind+':2');
    const marker=i<2?button('pb-base','basic'+i,types[i],text+' The single ability starts unlocked.','1×',action):disc('aux'+i+'a',null,'1×');
-   const central=button('pb-aux-action','aux'+i+'main',types[i],text+' '+['Locked. Release a disc first.','Single action unlocked.','Single and double available at suitable stops.'][p.aux[i]],icon(key)+'<small>'+cost+'</small>',double>=0?double:action);
+   const central=button('pb-aux-action','aux'+i+'main',types[i],text+' '+['Locked. Release a disc first.','Single action unlocked.','Single and double available at suitable stops.'][p.aux[i]],icon(key)+'<small>'+cost+'</small>',double>=0?double:action,'aux:'+kind);
    return `<div>${marker}${central}${disc('aux'+i+(i>=2?'b':''),null,'1×')}</div>`;
  }).join('');
  const lanes=jobs.map(([id,name,hint,rewards])=>{
@@ -82,13 +82,13 @@ export function stationBoard(s,seat,options=[],section='board',suggested=null){
      const bonus=rewards[j-1],occupied=j<count;
      const detail=[hint,bonus?'When hired · '+bonus[2]:'',j===4?'Five of a kind score 4 VP.':''].filter(Boolean).join(' ');
      return button('pb-worker'+(occupied?' hired':''),id+j,name+' · '+(j+1)+' of 5',detail,
-       (occupied?photo(id):bonus?pip(bonus[0],bonus[1]):'<span class="pb-vacant">+</span>')+
-       (j===0?'<small>'+name+'</small>':'')+(j===4?'<span class="pb-shield">4</span>':''));
+       (occupied?photo(id).replace('<img','<img data-token="worker"'):bonus?pip(bonus[0],bonus[1]):'<span class="pb-vacant">+</span>')+
+       (j===0?'<small>'+name+'</small>':'')+(j===4?'<span class="pb-shield">4</span>':''),-1,'worker:'+id+':'+j);
    }).join('')}</div>`;
  }).join('');
  const track=Array.from({length:6},(_,j)=>{
-   const gold=button('pb-track','gold'+j,'Gold · '+p.gold+' of 5','Buy bonus cards for three to five gold. Gold above five is lost.',j===p.gold?'<i class="pb-nugget"></i>':'');
-   const cert=j===4&&p.discs.includes('capacity')?disc('capacity',null,'5'):button('pb-track pb-square'+(j>p.certLimit?' locked':''),'cert'+j,'Certificates · '+p.cert+' of '+p.certLimit,'Spend certificates on flock income. Reaching two from below also earns one gold. Uncover the capacity slot to reach five.',j===p.cert?'<i class="pb-cube"></i>':'');
+   const gold=button('pb-track','gold'+j,'Gold · '+p.gold+' of 5','Buy bonus cards for three to five gold. Gold above five is lost.',j===p.gold?'<i class="pb-nugget" data-token="gold"></i>':'',-1,'gold:'+j);
+   const cert=j===4&&p.discs.includes('capacity')?disc('capacity',null,'5'):button('pb-track pb-square'+(j>p.certLimit?' locked':''),'cert'+j,'Certificates · '+p.cert+' of '+p.certLimit,'Spend certificates on flock income. Reaching two from below also earns one gold. Uncover the capacity slot to reach five.',j===p.cert?'<i class="pb-cube" data-token="cert"></i>':'',-1,'cert:'+j);
    return `<div>${gold}<b>${j}</b>${cert}${j===2?'<span class="pb-boost">↳ +1</span>':''}</div>`;
  }).join('');
  const stores=Array.from({length:10},(_,i)=>{
@@ -98,14 +98,14 @@ export function stationBoard(s,seat,options=[],section='board',suggested=null){
      return (used&&p.storeSites.includes(other)?'Earned':!used&&p.storeSites.includes(other)?'Release now':'Pair with '+(other+1))+' · '+name+'.';
    }).join(' ');
    const earned=used&&p.storeSites.includes(i+1);
-   return `<div class="pb-store">${button('pb-site','house'+i,'Storehouse '+(i+1)+(used?' · placed':''),bonus,(used?'':house)+'<small>'+(i+1)+'</small>',ix('house:'+i))}
+   return `<div class="pb-store">${button('pb-site','house'+i,'Storehouse '+(i+1)+(used?' · placed':''),bonus,(used?'':house)+'<small>'+(i+1)+'</small>',ix('house:'+i),'house:'+i)}
      ${pairBadge[i]?'<div class="pb-link '+(earned?'earned':'')+'">'+pip(...pairBadge[i])+'</div>':''}</div>`;
  }).join('');
  const heading=offer?(offer.id.startsWith('house:')?'Place a storehouse':'Release a disc'):'Explore your board';
  const destination=e==='firstDisc'?'Pathfinder 0':e==='postDisc'?(posts.find(q=>q.id===s.pending[0].post)?.label||'Trading post'):offer?(Object.values(harbours).find(h=>h.at.includes(offer.target))?.name||'Harbour'):'';
  const active=options.findIndex(o=>o===suggested);
  return nav(s,seat,section)+`<div class="pb-surface" style="--piece:${p.color}" data-suggestion="${active}" data-destination="${destination}">
-  <div class="pb-frame"><div class="pb-game">
+  <div class="pb-frame" style="--piece:${p.color}"><div class="pb-game">
     <div class="pb-aux pb-paper"><div class="pb-label">Auxiliary</div>${auxiliaries}</div>
     <div class="pb-wool pb-paper">${disc('wool1','bag','1∞')}${disc('wool2','bag','2∞')}</div>
     <div class="pb-abc pb-paper">
@@ -116,12 +116,12 @@ export function stationBoard(s,seat,options=[],section='board',suggested=null){
     <div class="pb-people">${lanes}</div>
     <div class="pb-ledger pb-paper"><div class="pb-trackHead">${icon('gold')}<span>0 – 5</span>${icon('certificate')}</div>
      <div class="pb-rails">${track}</div>
-     <div class="pb-bases">${button('pb-token','tokens','Exchange tokens · '+p.exchange,'Spend one token to draw and discard up to two cards or two tokens to remove one Shropshire for a gold.',pip('exchange',p.exchange))}${disc('cert1','certificate','1∞')}${disc('cert2','certificate','1∞')}</div>
+     <div class="pb-bases">${button('pb-token','tokens','Exchange tokens · '+p.exchange,'Spend one token to draw and discard up to two cards or two tokens to remove one Shropshire for a gold.',pip('exchange',p.exchange),-1,'exchange')}${disc('cert1','certificate','1∞')}${disc('cert2','certificate','1∞')}</div>
     </div>
     <div class="pb-stores pb-paper">${stores}</div>
   </div></div>
   <aside class="pb-inspector">
-    <div class="pb-funds">${pip('goldcoin','£'+p.money)}${pip('bag',p.permWool+'∞')}${pip('certificate',p.permCert+'∞')}</div>
+    <div class="pb-funds">${pip('goldcoin','£'+p.money,'money')}${pip('bag',p.permWool+'∞','permWool')}${pip('certificate',p.permCert+'∞','permCert')}</div>
     <div class="pb-read" aria-live="polite"><div class="kicker">${destination||'Station'}</div><h3>${heading}</h3>
     <p>${offer?'Choose a gold outline to preview the benefit, then confirm to place the piece.':'Select a piece or a recess to see its effect. Discs cover abilities. Empty sockets reveal the bonuses you have unlocked.'}</p></div>
     <div class="pb-actions">${cmd('help','Handbook','book','outline')}${cmd('shipping','Trading posts','boat','outline')}${cmd('markets','Markets','bag','outline')}</div>

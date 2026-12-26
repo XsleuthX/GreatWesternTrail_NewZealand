@@ -83,6 +83,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
   });
   assert.ok(selectJob);assert.equal((await save()).lesson.index,6);
   await shot('hire',400);await next();await next();
+  await $('#demonstration[data-mode="settled"]').waitFor();
   await click('autoBot');await click('autoBot');
   await page.setViewportSize(phone);await shot('rowan-phone');
   await page.waitForTimeout(1800);assert.equal((await save()).lesson.rowan.events.length,1);

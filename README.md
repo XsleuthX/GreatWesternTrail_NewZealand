@@ -11,10 +11,13 @@ Open **Player handbook** from the title or the book in the top bar. Eight illust
 Choose **Learn to play · Tutorial**. The first five turns show how an early decision pays off later. Sell a matching pair to hire a sailor, open an overseas trading post, and spend wool income on the certificate that makes the delivery possible.
 
 - Follow the highlighted action or open **Other choices**. The coach responds to a different decision.
+- Watch the two boards in the scene. A ring marks the piece and its destination. When you hire a sailor, the portrait moves from the priced market row to your next worker slot. The next animation shows the payment. Select a numbered step to see it again. Pause the animation or use **Trail** to return to the map.
+- The game menu can turn automatic boards off. **Replay move** brings the latest transfer back without spending anything. **Reduce motion** shows the settled positions and keeps the numbered steps available.
 - Open **Why this move?** to see the reasoning. Use the tutorial notebook to review your decisions, revisit lessons or try three optional practice questions.
 - On Rowan’s turn choose **Watch first action** and **Show next action**. Read the cost, reward and reason for each move. Choose **Watch automatically** to play at reading speed. Each turn ends with a recap you can reopen from the notebook. The tutorial autosaves each decision.
 - **Pause** hides suggestions. **Resume** brings them back. Your tutorial has its own autosave, separate from regular play.
-- The first trip has 34 guided decisions. Play continues through the last market row and scoring. A final summary shows the most valuable part of your strategy.
+- Open Rowan’s recap and select **Replay pieces** beside any recorded transfer. Cards drawn into Rowan’s hand stay face down. Public purchases show the breed, price and remaining supply.
+- The first trip has 34 guided decisions. After the first delivery, compare **Flock breeder**, **Wool merchant**, **Trail builder**, **Overseas trader** and **Pathfinder**. Each plan shows a scoring example and three practice goals. These goals give no extra points. Choose a plan for suggestions based on the current table, switch in the sidebar or keep exploring. The final tally compares your scoring with Rowan’s.
 
 ## Other ways to play
 
@@ -67,6 +70,7 @@ For the optional Chrome integration tests, install Playwright with `npm install 
 
 - `engine.js`, `actions.js` and `ports.js` implement legal choices, costs, deliveries and scoring.
 - `lesson.js`, `coach.js` and `tutorial-ui.js` provide the opening, adaptive tips and notebook. The tutorial uses the normal rules.
+- `transfers.js` identifies the pieces and slots that changed. `teaching-table.js` and `playback.js` display those changes from the same components as the interactive boards. `strategy.js` compares legal choices and scoring routes.
 - `board.js`, `world.js`, `scenery.js` and `table.js` handle the routes and views.
 - `map-art.mjs` and `tile-art.mjs` draw the map and tile designs. The cover and flock portraits are original generated artwork. The build uses only repository artwork.
 - `server.mjs` and `network.js` handle shared rooms. The standalone browser page does not need a server for local modes.

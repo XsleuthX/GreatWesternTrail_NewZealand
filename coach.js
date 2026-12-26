@@ -2,6 +2,7 @@ import {cards,siteNames,newGame,choices} from './engine.js';
 import {posts} from './ports.js';
 import {suggest} from './practice.js';
 import {opening,tutorialSeed} from './lesson.js';
+import {practiceProgress} from './strategy.js';
 
 // Teaching data is kept outside the engine. Only act() may advance the table.
 export function tutorialGame(){
@@ -59,7 +60,8 @@ export function afterChoice(lesson,before,o,after){
   if(o.id.startsWith('buy:'))diff.push((cards[o.card]?.name||'Sheep')+' acquired');
   if(o.id.startsWith('place:'))diff.push('Built '+qTile(after,o.target));
   const last=diff.length?diff.join(' · '):after.log.length&&after.log.at(-1)!==before.log.at(-1)?after.log.at(-1):'';
-  const next={...lesson,index:follow?lesson.index+1:lesson.index>=opening.length?lesson.index:-1,
+   const next={...lesson,progress:practiceProgress(lesson.progress,before,o,after),
+     index:follow?lesson.index+1:lesson.index>=opening.length?lesson.index:-1,
     last,steps:lesson.steps+1,spent:lesson.spent+(o.id.startsWith('move:')?o.cost:0),
     gross:lesson.gross+(o.id==='reveal:breed'?q.money-p.money:0)};
   if(!/^(local:|back|skip|port:skip|endTurn|auxiliary|reveal:toggle|post:back|build:back|upgrade:back)/.test(o.id)&&!lesson.learned.includes(t))

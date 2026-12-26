@@ -34,10 +34,16 @@ function caption(event){
  <div class="kicker">${esc(event.phase)}</div><h2>${esc(event.title)}</h2>
  ${event.detail?`<p>${esc(event.detail)}</p>`:''}
  ${changesHTML(event.changes)}
- <div class="teachWhy">${icon('sun')}<span>${esc(event.why)}</span></div></div>`;
+ <div class="teachWhy">${icon('sun')}<span>${esc(event.why)}</span></div>
+ ${event.insight?`<div class="watchStrategy">${esc(event.insight)}<button data-do="strategy">Compare paths to victory →</button></div>`:''}</div>`;
 }
-export function observePanel(s,lesson,auto){
- const log=lesson.rowan,steps=log?.events||[],latest=steps.at(-1);
+export function observePanel(s,lesson,auto,replay=null){
+ const log=lesson.rowan,steps=log?.events||[],latest=steps[replay??steps.length-1];
+ if(replay!==null)return `<header class="watchHead"><div>
+   <div class="kicker">Replay · ${replay+1} of ${steps.length}</div><h2>Rowan’s turn ${log.turn}</h2></div></header>
+   <div class="watchBody">${banner(latest)}${caption(latest)}</div>
+   <footer class="watchControls">${cmd('recap','Review turn','log','watchRecap')}
+   ${cmd('filmClose','Return to live game','next','solid')}</footer>`;
  const done=log?.done,final=s.phase==='end';
  return `<header class="watchHead"><div><div class="kicker">Tutorial · Turn ${log?.turn??s.turn}</div>
  <h2>Rowan’s turn</h2></div>${cmd('help','','book','iconbtn','Player handbook')}</header>
@@ -57,7 +63,8 @@ export function turnNotes(log){
  return `<ol class="rowanLog">${log.events.map((event,i)=>`<li>
  <div class="noteSeal">${emblem(event.icon)}</div><div><small>${i+1} · ${esc(event.phase)}</small>
  <b>${esc(event.title)}</b><p>${esc(event.detail)}</p>${changesHTML(event.changes)}
- <p class="noteWhy">${esc(event.why)}</p></div></li>`).join('')}</ol>${cmd('close','Back to the table','back','outline')}`;
+ <p class="noteWhy">${esc(event.why)}</p>${event.insight?'<p>'+esc(event.insight)+'</p>':''}
+ ${event.replay?cmd('reviewMove:'+i,'Replay pieces','undo','tt-replayLink'):''}</div></li>`).join('')}</ol>${cmd('close','Back to the table','back','outline')}`;
 }
 export function practicePanel(event){
  return (event?`<div class="practiceStep">${emblem(event.icon)}<h3>${esc(event.title)}</h3><p>${esc(event.detail)}</p>${changesHTML(event.changes)}</div>`:'')+cmd('skipBot','Finish computer turn','fast','outline');

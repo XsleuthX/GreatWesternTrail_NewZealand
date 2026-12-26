@@ -12,7 +12,8 @@ export function introduction(saved){
     <p><b>3 wool</b> earns £3 when you shear this Merino.</p></div></div>
     <p>Play a complete game against Rowan. Watch each decision at your own pace, then take your turn. The player with the most victory points wins.</p>
     <ol class="lessonPath"><li><b>First delivery</b> · Follow the marked actions or choose your own route.</li>
-    <li><b>Later trips</b> · Get advice based on your hand and the changing board.</li>
+    <li><b>Follow the pieces</b> · Watch the boards open for both players. Pause or replay any transfer.</li>
+    <li><b>Later trips</b> · Choose a scoring plan. Compare its next move with other routes.</li>
     <li><b>Final scores</b> · See where you earned your points.</li></ol>
     ${resume?cmd('continueLesson','Resume tutorial · Turn '+saved.state.turn,'next','solid'):''}
     ${cmd(resume?'askRestart':'beginLesson',resume?'Start tutorial over':'Start tutorial',resume?'undo':'next',resume?'outline':'solid')}
@@ -89,6 +90,7 @@ export function notebook(s,l,tip){
    ${tip?`<h3>${esc(tip.title)}</h3><p>${esc(tip.why)}</p>`:''}
    ${s.phase==='end'?'':cmd('toggleTips',l.paused?'Resume tips':'Play without tips',l.paused?'next':'pause','outline')}
    ${cmd('help','Player handbook','book','noteLine')}
+   ${cmd('strategy','Paths to victory','star','noteLine')}
    ${l.rowan?.events?.length?cmd('recap','Review Rowan’s turn · '+l.rowan.turn,'eye','noteLine'):''}
    ${checks.length?`<h3>Practice questions</h3>${checks.map(k=>cmd('review:'+k,reviews[k].title,l.answers[k]==null?'help':'check','noteLine')).join('')}`:''}
    <h3>Lessons encountered · ${count} of ${Object.keys(topics).length}</h3>

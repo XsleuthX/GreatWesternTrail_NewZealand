@@ -1,0 +1,57 @@
+/* A strategy is optional coaching, separate from the rules for resolving a move. */
+.sheet.wide.strategy-sheet{width:min(880px,95vw);max-height:94dvh}
+.strategy-sheet>header{background:linear-gradient(120deg,#1b503f,#173d36);color:var(--paper);border-bottom:3px solid #d49b4f;padding:12px 20px}
+.strategy-sheet>.paperbody{padding:16px 20px}
+.vp-book{font-size:14px;line-height:1.4}
+.vp-book .vp-intro{font-size:15px;margin:0 0 13px;color:#385345;text-wrap:pretty}
+.vp-plan{position:relative;display:grid;align-items:start;grid-template-columns:74px 1fr 106px;gap:14px;border-top:1px solid #d2c4a5;padding:14px 8px}
+.vp-plan.following{border:1px solid #9eaa78;border-radius:10px;background:#edf0d8}
+.vp-plan.following+.vp-plan{border-top-color:transparent}
+.vp-pic{display:block;width:100%;border-radius:50%;aspect-ratio:68/66;box-shadow:0 0 0 2px #fff7e1,0 0 0 3px #c19c5d,0 4px 11px #61411a30;flex:none}
+.vp-plan .vp-pic{margin-top:5px}
+.vp-plan h3{font-size:21px;display:inline;margin:0 9px 0 0;line-height:1.18}
+.vp-state{display:inline-block;color:#526752;font-weight:600;font-size:12.5px}
+.vp-example{font-weight:650;color:#324136;margin:6px 0 0}
+.vp-example b{display:inline-block;background:#ffe5a9;color:#735019;padding:2px 8px;border-radius:6px;font-size:12.5px;margin-left:3px;white-space:nowrap}
+.vp-plan details{margin:4px 0 0}
+.vp-plan summary{font-size:12.5px;margin:0;letter-spacing:0;text-transform:none;font-weight:650;color:#23604e}
+.vp-plan summary:hover,.vp-open:hover small,.vp-finish button:hover,.vp-read:hover{text-decoration:underline}
+.vp-plan p,.vp-finish p{margin:5px 0 0;color:#4b5d4c;text-wrap:pretty}
+.vp-plan details p{background:#f2e9d1;padding:8px 12px;border-radius:6px;font-size:13px}
+.vp-plan>button{background:#23604e;color:#fff8e5;font-size:14px;border-radius:7px;padding:10px 7px;min-height:42px;align-self:center}
+.vp-plan>button:hover{background:#173f35}
+.vp-plan.following>button{background:#d3e1c0;color:#1d513a}
+.vp-plan.following>button:hover{background:#c8dbb2}
+.vp-read,.vp-finish button{color:#1b5943;padding:7px 0;font-size:14px}
+.vp-note{background:#eee9d4;border:1px solid #d5cdaa;color:#284834;border-radius:9px;overflow:hidden;margin:9px 0 11px;flex-shrink:0}
+.vp-open{display:flex;align-items:center;text-align:left;gap:9px;font-size:13px;padding:8px 12px;line-height:1.3;width:100%;justify-content:flex-start}
+.vp-open:hover{background:#e6e3c9}
+.vp-open .vp-pic{width:23px;box-shadow:0 0 0 1px #bb9454}
+.vp-open span{color:#a06713}
+.vp-open small{margin-left:auto;color:#355b49;font-size:12px}
+.vp-note p{font-size:13px;line-height:1.36;color:#384e3a;margin:0 12px 10px}
+.vp-pick{display:flex;width:100%;justify-content:space-between;gap:9px;border-top:1px solid #d5cdaa;padding:9px 12px;text-align:left;font-size:13px;color:#154a39;background:#e3e8ca}
+.vp-pick:hover{background:#d6ddb5}
+.vp-goals{max-width:345px;padding:3px 4px 10px;font-size:11px;font-weight:600;color:#3c543e}
+.vp-goals small{display:block;margin:0 6px 5px;font-size:11px;font-weight:600;color:#70511e}
+.vp-goals ol{display:flex;list-style:none;position:relative;padding:0;margin:0;gap:2px}
+.vp-goals ol:before{content:"";position:absolute;height:2px;top:9px;background:#c9b996;left:16.67%;right:16.67%}
+.vp-goals li{position:relative;flex:1;text-align:center;line-height:1.25;margin:0;padding:0;font-size:11.5px}
+.vp-goals i{width:19px;height:19px;border-radius:50%;display:grid;place-items:center;margin:0 auto 4px;background:#fff8dd;border:2px solid #af986a;font:700 13px system-ui}
+.vp-goals .met i{background:#276047;border-color:#246149;color:#fff4ce;box-shadow:0 0 0 1px #b89050}
+.vp-plan details .vp-goals{margin-top:8px}
+.vp-finish .vp-goals{margin-top:6px}
+.vp-note .vp-goals{margin:0 5px 3px}
+.vp-finish{font-size:14px;padding:11px 15px 6px;border:1px solid #ded0b3;border-radius:9px}
+@media(max-width:650px){
+ .strategy-sheet>.paperbody{padding:12px}
+ .vp-plan{grid-template-columns:47px 1fr;gap:7px 12px;padding:13px 6px}
+ .vp-plan h3{font-size:19px}
+ .vp-plan>button{grid-column:2;font-size:13px;padding:7px;min-height:38px}
+ .vp-open{padding:7px 10px}
+ .vp-note{margin:6px 0 8px}
+ .vp-open .vp-pic{width:19px}
+ .vp-note p{font-size:12px;margin-bottom:7px}
+ .vp-plan p,.vp-example,.vp-plan details p{font-size:13px}
+ .vp-example b{font-size:11px}
+}
