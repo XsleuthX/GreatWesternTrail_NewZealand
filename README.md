@@ -6,10 +6,13 @@ An unofficial 3D adaptation of the board game designed by Alexander Pfister. Rid
 
 ## Learn by playing
 
+Open **Player handbook** from the title or the book in the top bar. Eight illustrated chapters cover turn order, stop actions, sheep, sailing, Wellington, five ways to win, scoring and symbols. Switch between examples to replay them. Try the six quick checks without spending a turn.
+
 Choose **Learn to play · Tutorial**. The first five turns show how an early decision pays off later. Sell a matching pair to hire a sailor, open an overseas trading post, and spend wool income on the certificate that makes the delivery possible.
 
 - Follow the highlighted action or open **Other choices**. The coach responds to a different decision.
-- Open **Why this move?** to see the reasoning. Use the book icon to review your decisions, revisit lessons or try three optional practice questions.
+- Open **Why this move?** to see the reasoning. Use the tutorial notebook to review your decisions, revisit lessons or try three optional practice questions.
+- On Rowan’s turn choose **Watch first action** and **Show next action**. Read the cost, reward and reason for each move. Choose **Watch automatically** to play at reading speed. Each turn ends with a recap you can reopen from the notebook. The tutorial autosaves each decision.
 - **Pause** hides suggestions. **Resume** brings them back. Your tutorial has its own autosave, separate from regular play.
 - The first trip has 34 guided decisions. Play continues through the last market row and scoring. A final summary shows the most valuable part of your strategy.
 
@@ -17,7 +20,14 @@ Choose **Learn to play · Tutorial**. The first five turns show how an early dec
 
 **Play against the computer** uses Rowan, a practice opponent taking ordinary two-player turns. **Pass and play** supports two to four people on the same screen and conceals hands between turns. The browser remembers the most recent regular local game in this profile. Choose **Continue** to resume.
 
-Drag to pan, scroll or pinch to zoom, and use the target icon to follow the active player. Hover over a route for a preview. The highlighted numbers show step counts. Select a destination to check the fees and confirm the ride. **Station** shows workers and upgrades. **Markets** shows supplies and foresight tiles. **Guide** lists this game's building faces, posts and harbour rewards.
+Drag to pan, scroll or pinch to zoom, and use the target icon to follow the active player. Hover over a route for a preview. The highlighted numbers show step counts. Select a destination to check the fees and confirm the ride.
+
+## Playing with the pieces
+
+- **Player board** shows discs, uncovered abilities, workers, gold, certificates and linked storehouses. Select a piece for a hint. A gold outline marks an available choice. Confirm in the information panel to use it.
+- **My tiles & goals** shows requirements, known progress and building supplies. **Flock & table** shows the Pathfinder track and your cards. The draw pile stays face down.
+- **Markets** lets you browse the job and bonus grids, sheep, objectives, bonus cards and foresight. **Shipping** shows the trading posts, harbour slots and sea routes. Use highlighted pieces to choose actions directly.
+- Select **Reduce motion** from the game menu for instant travel and static receipts. The tutorial still waits for you. Point changes shown during play cover public, measurable gains and losses. Conditional bonuses and objective allocations resolve at final scoring.
 
 ## Online rooms
 

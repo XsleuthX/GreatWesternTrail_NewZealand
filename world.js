@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import {boardTrace as board} from './board.js';
 import {workshop,clamp,ground,roadHeight,landscape,cottage,boat,rider,sheep,releaseBatch,setback,chimneys} from './scenery.js';
+import {boardMotion} from './board-motion.js';
 
 const {max,min,sin,cos,PI,atan2,hypot}=Math;
 const {Vector2,Vector3,Group}=THREE;
+const smooth=n=>{const f=clamp(n,0,1);return f*f*(3-2*f)};
+const turnTowards=(a,b,t)=>a+atan2(sin(b-a),cos(b-a))*t;
 const coords=Object.fromEntries(Object.entries({...board.land,...board.water}).map(([id,[x,z]])=>[id,[x/100,z/100]]));
 const vec=id=>new Vector2(...coords[id]);
 const edges=[], lookup=new Map();
@@ -51,6 +54,7 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
   const smoke=chimneys(scene,clock);
   const furniture=new Group(),actors=new Group();
   scene.add(furniture,actors);
+  const motion=boardMotion(scene,kit,coords);
   const rings=new Group();
   scene.add(rings);
   const ringGeom=new THREE.RingGeometry(.48,.534,36);
@@ -77,6 +81,7 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
     parent.add(disc);
   }
   let artists=[],lastPlayers='',lastBuildings='',lastMove=null,view,track=null,disposed=false;
+  let fresh=null,closeUpUntil=0;
   let W=0,H=0,aspect=1,manual=false,wide=false,userZoom=1,dirty=true;
   const contacts=new Map();
   let lastTime=0,frame,previousFocus='',movingSea=false;
@@ -93,11 +98,19 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
     if(view&&!manual&&!track)frameView();
     dirty=true;
   }
-  function structures(){
+  function structures(previous){
     const key=JSON.stringify([view.buildings,view.hazards,view.players.map(p=>[p.color,p.harbourIds])]);
     if(key===lastBuildings)return;
     lastBuildings=key;releaseBatch(furniture);
-    const b=kit.batch(),{at,put:P}=b,stacks=[];
+    const b=kit.batch(),stacks=[];
+    // Keep only the newly placed piece in its own group so it can assemble
+    // independently. All existing pieces stay in one static scenery batch.
+    function site(kind,id,changed,x,y,z,yaw=0,scale=1){
+      if(!changed||!previous||reduce||fresh){b.at(x,y,z,yaw,scale);return b}
+      const group=new Group(),batch=kit.batch();
+      group.position.set(x,y,z);furniture.add(group);batch.at(0,0,0,yaw,scale);
+      fresh={group,batch,kind,id};return batch;
+    }
     for(const [id] of Object.entries(board.land)){
       const [x,z]=coords[id],building=view.buildings?.[id];
       if(building||id==='Wellington'){
@@ -106,9 +119,10 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
         const [dx,dz]=setback[id]||[0,-.723];
         const scale=id==='Wellington'?1.043:owner ? .688 : 1;
         const y=max(.16,ground(x+dx,z+dz)),yaw=sin(x*2.67)*.183;
-        at(x+dx,y,z+dz,yaw,scale);
+        const changed=owner&&previous?.buildings[id]?.tile!==building.tile;
+        const piece=site('build',id,changed,x+dx,y,z+dz,yaw,scale),{put:P}=piece;
         P('box','#84765a',0,-.228,0,tile==='G'?1.16:1.545,.48,.956);
-        cottage(b,tile,owner);
+        cottage(piece,tile,owner);
         if(['A','B','D','F','H','Wellington'].includes(tile)){
           const h=['B','D','Wellington'].includes(tile)?1.103:.74;
           stacks.push([x+dx+(-.49*cos(yaw)-.145*sin(yaw))*scale,y+(h+.675)*scale,z+dz+(.49*sin(yaw)-.145*cos(yaw))*scale]);
@@ -116,13 +130,13 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
         if(id==='Wellington'){
           for(const side of [-1,1]){
             const u=x+side*1.276,v=z-.838;
-            at(u,max(.491,ground(u,v)+.074),v,side*-.128,.505);
+            b.at(u,max(.491,ground(u,v)+.074),v,side*-.128,.505);
             P('box','#837361',0,-.506,0,1.557,1.04,1.196);
             cottage(b,'H',null,side===1?'#bc582e':'#528094');
           }
         }
       }else if(view.hazards?.[id]){
-        at(x,roadHeight(x,z),z);
+        const {put:P}=site(id.startsWith('rock')?'rock':'flood',id,!previous?.hazards[id],x,roadHeight(x,z),z);
         if(id.startsWith('rock')){
           for(let j=-2;j<=2;j++){
             const s=j===0 ? .456 : .301;
@@ -136,7 +150,7 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
         P('box',view.hazards[id].fee===2?'#348358':'#494135',-.261,.549,-.285,.23,.23,.047,0,0,.785);
         P('box','#ffe4a4',-.261,.574,-.247,.035,.103,.027);
       }else if(id[0]==='p'){
-        at(x,roadHeight(x,z),z);
+        const {put:P}=b;b.at(x,roadHeight(x,z),z);
         for(let i=0;i<8;i++)P('box','#f7e4a2',sin(i*PI/4)*.251,.028,cos(i*PI/4)*.251,.11,.044,.039,0,i*PI/4);
         P('box','#79522c',-.209,.137,-.26,.039,.295,.039);
         P('box',board.pathfinderMinimum[id]?'#42767d':'#d39752',-.208,.274,-.26,.258,.127,.047);
@@ -149,14 +163,28 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
     }
     for(const [i,p] of view.players.entries()){
       for(const id of p.harbourIds||[]){
-        const [x,z]=coords[id];
-        at(x-.49+i*.305,.035,z+.36);
-        P('box','#59331a',0,.15,0,.24,.24,.24);
+        const medium=board.harbours.medium.find(pair=>pair[0]===id);
+        const opposite=coords[medium?.[1]];
+        // The two approaches to a shared lighthouse have one flag between
+        // them. Keep it visible whichever route the ship arrived from.
+        const [x,z]=coords[id].map((n,k)=>opposite?(n+opposite[k])*.5:n);
+        const {put:P}=site('port',id,!previous?.players[i]?.harbourIds?.includes(id),
+          x-.53+i*.365,opposite?.204:.035,z+(opposite?.46:.36));
+        if(medium){
+          P('round',p.color,0,.083,0,.326,.15,.326);
+          P('round','#ffefbd',0,.139,0,.332,.024,.332);
+        }else{
+          P('box','#714123',0,.046,0,.356,.099,.36);
+          P('box','#fff0c7',0,.206,0,.289,.244,.266);
+          P('box','#825438',0,.191,.139,.124,.186,.024);
+          for(const side of [-1,1])P('box',p.color,.087*side,.356,0,.214,.042,.31,0,0,-side*.536);
+        }
         P('pole','#633d26',0,.54,0,.035,.76,.035);
         P('box',p.color,.154,.827,0,.309,.186,.038);
       }
     }
     b.finish(furniture);
+    if(fresh)fresh.batch.finish(fresh.group);
     smoke(stacks);
   }
   function party(){
@@ -177,12 +205,24 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
       return {...hero,ship,flock};
     });
   }
-  function herd(a,x,z,angle,t=0){
+  function herd(a,x,z,angle,t=0,path){
     a.flock.children.forEach((unit,i)=>{
       const dx=-.748-.191*i, dz=i%2?-.223:.201;
-      const X=x+dx*cos(angle)+dz*sin(angle),Z=z-dx*sin(angle)+dz*cos(angle);
+      let X=x+dx*cos(angle)+dz*sin(angle),Z=z-dx*sin(angle)+dz*cos(angle),heading=angle;
+      // Each sheep goes around a bend in turn instead of swinging sideways
+      // when the horse changes direction. Blend back to formation at rest.
+      if(path){
+        const {route,distance,length,blend}=path;
+        const d=distance+dx,w=blend*smooth(d/.42);
+        if(w>0){
+          const point=route.getPoint(d/length),ahead=route.getPoint((d+.16)/length);
+          const yaw=atan2(point.y-ahead.y,ahead.x-point.x);
+          X+=(point.x+dz*sin(yaw)-X)*w;Z+=(point.y+dz*cos(yaw)-Z)*w;
+          heading=turnTowards(angle,yaw,w);
+        }
+      }
       unit.position.set(X,roadHeight(X,Z)+.026+.018*Math.abs(sin(t*11+i*.79))*(t?1:0),Z);
-      unit.rotation.y=angle+(i%2 ? .077 : -.132);
+      unit.rotation.y=heading+(i%2 ? .077 : -.132);
     });
   }
   function stand(){
@@ -257,10 +297,14 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
     onProject(visible);dirty=false;
   }
   function update(next) {
-    const initial=!view;
+    const initial=!view,previous=view;
+    const getPiece=()=>next.move?.sea?artists[next.move.player]?.ship:artists[next.move?.player]?.actor;
+    const pose=()=>{const piece=getPiece();return piece&&{position:piece.position.clone(),size:piece.scale.x,yaw:piece.rotation.y}};
+    const from=next.move&&pose();
     preview(null);
+    if(!track){motion.finish();closeUpUntil=0}
     view=next;
-    structures();party();mark();
+    fresh=null;structures(previous);party();mark();
     if(!track)stand();
     const key=[view.sea,view.focus,view.active,(view.targets||[]).join()].join('/');
     if(view.move&&view.move!==lastMove&&view.move.path?.length>1&&artists[view.move.player]){
@@ -268,13 +312,18 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
       if(route.curves.length){
         const time=performance.now();
         lastMove=view.move;
-        track={route,time,player:view.move.player,sea:!!view.move.sea,duration:reduce?1:clamp(590+route.getLength()*123,780,2540)};
+        const length=route.getLength(),to=pose(),end=route.getPoint(1);
+        // Some ports send a ship back to the dock. Finish the outward leg
+        // at the harbour rather than dragging it across every island.
+        const anchored=hypot(to.position.x-end.x,to.position.z-end.y)<1.8;
+        track={route,time,length,from,to:anchored?to:null,lastDust:0,player:view.move.player,
+          sea:!!view.move.sea,duration:reduce?1:clamp(590+length*123,780,2540)};
         manual=false;wide=false;userZoom=1;movingSea=track.sea;
         onBusy(true);
       }
     }
     if(!view.move)lastMove=null;
-    if(!track&&(key!==previousFocus||initial)){
+    if(!track&&(key!==previousFocus||initial||!manual)){
       if(initial||view.sea!==movingSea||previousFocus.split('/')[1]!==String(view.focus)){
         manual=false;wide=false;userZoom=1;
       }
@@ -286,24 +335,66 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
     dirty=true;
     renderCamera();
   }
+  function celebrate(option,before,after){
+    if(disposed||reduce||!view||!before||!after)return;
+    const piece=fresh;
+    const play=time=>{
+      const detail=motion.play(option,before,after,piece,time);
+      if(!manual&&detail){
+        const {x,z,water,duration}=detail;
+        // A new building, cleared hazard or harbour can be far from
+        // the rider. Hold the result briefly, without locking the controls.
+        const distance=hypot(x-cameraState.x,z-cameraState.y);
+        if(distance<cameraState.z*1.14||piece?.kind==='port'){
+          closeUpUntil=time+duration;
+          movingSea=water;
+          goal.set(x,z,max(6.9,aspect*4.67),water?.86:.73);
+        }
+      }
+    };
+    if(track){
+      if(piece)piece.group.visible=false;
+      // Use the actual geometry so a bend or an empty space does not
+      // move the payment cue to a different stop.
+      if(option?.path&&option.fees?.length){
+        track.tolls=option.fees.filter(f=>f.paid>0&&option.path.includes(f.site))
+          .map(f=>({...f,distance:travel(option.path.slice(0,option.path.indexOf(f.site)+1)).getLength()}));
+      }
+      track.arrived=play;
+    }else play(performance.now());
+  }
   function progress(time){
-    const {route,player,sea,duration}=track;
+    const {route,player,sea,duration,from,to,length}=track;
     const f=clamp((time-track.time)/duration,0,1);
     const u=f*f*(3-2*f),v=route.getPoint(u),next=route.getPoint(min(1,u+.036)),prev=route.getPoint(max(0,u-.025));
-    const angle=atan2(prev.y-next.y,next.x-prev.x),a=artists[player],piece=sea?a.ship:a.actor;
+    const a=artists[player],piece=sea?a.ship:a.actor;
+    let angle=atan2(prev.y-next.y,next.x-prev.x),scale=sea?1.043:1.1;
+    const leave=1-smooth(f/.18),arrive=smooth((f-.8)/.2),distance=u*length,blend=1-leave-arrive;
+    for(const [pose,weight] of [[from,leave],[to,arrive]]){
+      if(!pose||!weight)continue;
+      v.x+=(pose.position.x-v.x)*weight;v.y+=(pose.position.z-v.y)*weight;
+      angle=turnTowards(angle,pose.yaw,weight);
+      scale+=(pose.size-scale)*weight;
+    }
     piece.position.set(v.x,sea ? .045 : roadHeight(v.x,v.y)+.106,v.y);
     piece.rotation.y=angle;
-    if(sea)piece.scale.setScalar(1.043);
+    piece.scale.setScalar(scale);
+    if(!reduce&&blend>.16&&distance-track.lastDust>(sea?.129:.177)){
+      track.lastDust=distance;
+      motion.trail(time,v.x,piece.position.y,v.y,angle,sea);
+    }
     if(!sea){
-      piece.scale.setScalar(1.1);a.animate(time*.001,1);
+      while(track.tolls?.length&&distance>=track.tolls[0].distance-.09)motion.toll(time,track.tolls.shift());
+      a.animate(distance*.296,blend);
       for(const [i,b] of artists.entries())b.flock.visible=i===player;
-      const tail=route.getPoint(max(0,u-.015));
-      herd(a,tail.x,tail.y,angle,time*.001);
+      herd(a,v.x,v.y,angle,distance*.15,{route,distance,length,blend});
     }
     if(!manual)goal.set(v.x+(next.x-v.x)*1.37,v.y+(next.y-v.y)*1.3-.478,max(6.37,aspect*4.38),sea ? .859 : .561);
     if(f>=1){
+      const {arrived}=track;
       track=null;movingSea=view.sea;
       stand();if(!manual)frameView();
+      arrived?.(time);
       onBusy(false);dirty=true;
     }
   }
@@ -314,6 +405,11 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
     const dt=min(.061,(time-lastTime)/1000);lastTime=time;
     clock.value=reduce?0:time*.001;
     if(track)progress(time);
+    if(closeUpUntil&&time>=closeUpUntil){
+      closeUpUntil=0;movingSea=view.sea;
+      if(!manual)frameView();
+    }
+    motion.tick(time);
     if(!reduce)for(const [i,a] of artists.entries()){
       if(!track||track.player!==i)a.animate(time*.001,0);
       a.ship.rotation.x=sin(time*.0018+i)*.058;
@@ -381,14 +477,17 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
   },{signal});
   function follow(){
     if(!view)return;
+    closeUpUntil=0;movingSea=view.sea;
     wide=false;manual=false;userZoom=1;frameView();dirty=true;
   }
   function overview(){
     if(!view)return;
+    closeUpUntil=0;movingSea=view.sea;
     wide=true;manual=false;userZoom=1;frameView();dirty=true;
   }
   function dispose(){
     disposed=true;controller.abort();cancelAnimationFrame(frame);sizeObserver.disconnect();
+    motion.dispose();
     scene.traverse(o=>{
       if(o.isInstancedMesh)o.dispose();
       else if(o.isMesh){
@@ -399,5 +498,5 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
     kit.dispose();ringGeom.dispose();ringMat.dispose();circle.dispose();shadeMat.dispose();gl.dispose();canvas.remove();
   }
   frame=requestAnimationFrame(draw);
-  return {update,follow,overview,zoom,dispose,preview};
+  return {update,follow,overview,zoom,dispose,preview,celebrate};
 }

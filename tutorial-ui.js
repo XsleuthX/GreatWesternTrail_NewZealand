@@ -10,7 +10,7 @@ export function introduction(saved){
     <div class="introPair">${handCard('Merino').replace('<button','<button disabled')}<div><h3>Read a sheep card</h3>
     <p><b>2 breeding</b> adds £2 to a flock sale in Wellington.</p>
     <p><b>3 wool</b> earns £3 when you shear this Merino.</p></div></div>
-    <p>Play a complete game against Rowan. Earn the most victory points to win.</p>
+    <p>Play a complete game against Rowan. Watch each decision at your own pace, then take your turn. The player with the most victory points wins.</p>
     <ol class="lessonPath"><li><b>First delivery</b> · Follow the marked actions or choose your own route.</li>
     <li><b>Later trips</b> · Get advice based on your hand and the changing board.</li>
     <li><b>Final scores</b> · See where you earned your points.</li></ol>
@@ -88,6 +88,8 @@ export function notebook(s,l,tip){
      <span>Wellington income only · £${l.spent} paid in trail fees</span></div></div>
    ${tip?`<h3>${esc(tip.title)}</h3><p>${esc(tip.why)}</p>`:''}
    ${s.phase==='end'?'':cmd('toggleTips',l.paused?'Resume tips':'Play without tips',l.paused?'next':'pause','outline')}
+   ${cmd('help','Player handbook','book','noteLine')}
+   ${l.rowan?.events?.length?cmd('recap','Review Rowan’s turn · '+l.rowan.turn,'eye','noteLine'):''}
    ${checks.length?`<h3>Practice questions</h3>${checks.map(k=>cmd('review:'+k,reviews[k].title,l.answers[k]==null?'help':'check','noteLine')).join('')}`:''}
    <h3>Lessons encountered · ${count} of ${Object.keys(topics).length}</h3>
    ${bar(count,Object.keys(topics).length)}

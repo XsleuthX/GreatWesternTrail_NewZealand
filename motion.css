@@ -1,0 +1,100 @@
+/* Illustrated transaction slips sit just above the player's route. */
+.resources .resource{text-align:left;background:transparent;border:0}
+.resource:hover{color:#ffda8e}
+.transfer{position:relative;display:flex;align-items:center;gap:3px;--size:32px}
+.transfer>span{display:grid;place-items:center;width:var(--size);height:var(--size);border-radius:50%;box-shadow:inset 1px 2px 5px #4939167a;background:#fffef2;font-weight:bold}
+.transfer.houseTransfer>span{border-radius:6px}
+.transfer>i{position:absolute;right:0;top:-2px;width:var(--size);height:var(--size)}
+.transfer>.ic{color:#916533;width:17px}
+.hireRow{display:grid;grid-template-columns:repeat(5,20px);gap:2px;padding:5px;background:#30534c;border-radius:6px}
+.hireRow i{width:20px;height:26px;background:#142f28;border-radius:3px;box-shadow:inset 0 2px 3px #15120c9c}
+.hireRow img{width:100%;height:100%;object-fit:cover;border-radius:3px}
+.hireRow .joined{outline:2px solid #ffe597}
+@media(max-width:730px){.hireRow{grid-template-columns:repeat(5,14px)}.hireRow i{width:14px;height:21px}.transfer{--size:23px}}
+#activity{position:absolute;inset:12px 10px auto;pointer-events:none;display:flex;justify-content:center;z-index:6}
+.view:has(.actionSlip) #crumb{opacity:0}
+.actionSlip{display:flex;align-items:center;gap:12px;max-width:min(440px,98%);padding:10px 16px 10px 10px;border:1px solid #f9de9e;border-radius:12px;background:linear-gradient(116deg,#fffaeb,#fff2cb);box-shadow:0 3px 16px #081e2f54,0 0 0 3px #fff6df88 inset;color:#233b2c}
+.actionSlip.contract{background:linear-gradient(112deg,#efe6f8,#fff9eb);border-color:#ba9863}
+.actionSlip.award{border-color:#ffbf3b;box-shadow:0 4px 16px #44271c5c,0 0 0 3px #f8dd96 inset}
+.actionSeal,.watchEmblem,.noteSeal{display:grid;place-items:center;flex:none}
+.resultArt{width:58px;height:58px;object-fit:cover;border-radius:8px;box-shadow:0 2px 0 #5c534355}
+.actionCaption{line-height:1.25;text-wrap:pretty}
+.actionCaption b{font:600 16px/1.18 var(--serif);letter-spacing:-.02em}
+.actionCaption small{display:block;margin:3px 0;color:#506457;font-size:12px}
+.actionSlip.short{padding:6px 13px 6px 7px;gap:8px;background:#143c35f5;color:var(--paper);border-color:#fff4d599;box-shadow:var(--shade)}
+.short .resultArt,.short .medal{width:31px;height:31px;border-radius:50%}
+.short .actionCaption b{font:600 13px/1.2 system-ui}
+.medal{display:grid;place-items:center;width:48px;aspect-ratio:1;border-radius:50%;color:#fff6ce;background:radial-gradient(circle at 32% 20%,#468574,#204f45 72%);box-shadow:inset 0 0 0 2px #fff0b8,inset 0 0 0 4px #efdc8d77,0 2px 0 #70451c88,0 4px 5px #201b1033}
+.medal .ic{width:60%;height:60%}
+.m-gold,.m-goldcoin,.m-star{background:radial-gradient(circle at 30% 20%,#ffedaa,#efb94d 64%,#c87c2e);color:#82451f;box-shadow:inset 0 0 0 2px #ffdf7e,inset 0 0 0 4px #ce8b2b,0 3px 0 #945926,0 6px 7px #53351645}
+.m-book,.m-certificate{background:linear-gradient(130deg,#8c718f,#583d61)}
+.m-exchange,.m-boat,.m-eye{background:linear-gradient(130deg,#6296ad,#185271)}
+.m-star .ic{fill:#ffec96}
+.resultChips{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:7px}
+.change{display:inline-flex;gap:4px;align-items:center;line-height:1.15;font-size:12px;font-weight:500;color:#17573e;background:#daecd4;border:1px solid #a9c5a1;border-radius:6px;padding:4px 7px;font-variant-numeric:tabular-nums}
+.change strong{font-size:13px}.change .ic{width:16px;height:16px}
+.change.spent{color:#8c3926;background:#fce2cd;border-color:#dab399}
+.change.won{color:#674013;background:#ffe29b;border-color:#d7aa52}
+.change.won .ic{fill:#f9b842}
+.travelLayer{position:fixed;pointer-events:none;inset:0;z-index:7;overflow:hidden}
+.flying{position:absolute;transform:translate(-50%,-50%);opacity:0;will-change:transform}
+.flying .medal{width:30px}
+.flyingCard{width:61px;height:78px;background:#fff1cb;border:3px solid #ffefc2;border-radius:7px;box-shadow:0 3px 10px #061b2280}
+.flyingCard img{width:100%;height:100%;object-fit:cover;border-radius:4px}
+.glint{color:#ffe594;font-size:19px;text-shadow:0 1px 4px #d88a21}
+#app.busy #panel [data-do=stepBot],#app.busy #panel [data-do=returnTurn]{opacity:.55;pointer-events:none}
+/* A blue ledger follows Rowan, so the two sides remain visually distinct. */
+.watchHead{background:linear-gradient(117deg,#224b59,#183c4f);color:var(--paper);display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:2px solid #cc9b47}
+.watchHead h2{font-size:26px}
+.watchHead .kicker{color:#ffdc91;font-size:10px;margin-bottom:3px}
+.watchBody{overflow:auto;flex:auto;scrollbar-width:thin}
+.watchScene{height:clamp(84px,15vh,140px);position:relative;display:grid;place-items:center;background:linear-gradient(#95c9d8,#fff1c6 67%);isolation:isolate}
+.watchScene>svg{position:absolute;width:100%;height:100%;inset:0;z-index:-1}
+.watchEmblem .medal{width:65px}
+.watchArt{display:block;object-fit:cover;width:85px;height:85px;background:#fff3c8;border-radius:10px;border:3px solid #fff7dd;box-shadow:0 5px 11px #12363250;transform:rotate(-5deg)}
+.observed{padding:20px}
+.observed h2{font-size:clamp(24px,2vw,30px);text-wrap:balance}
+.observed .kicker{color:#35647c}
+.observed p{color:#465843;margin:9px 0;font-size:15px}
+.teachWhy{border-top:1px solid #dbcca7;margin-top:17px;padding-top:14px;display:flex;align-items:flex-start;gap:9px;color:#314e52;line-height:1.48}
+.teachWhy .ic{color:#986220;margin-top:2px}
+.watchControls{padding:10px 17px 15px;border-top:1px solid #ddceb0;display:grid;gap:7px;background:#fff7e4}
+.watchControls .solid{background:#22566a}.watchControls .solid:hover{background:#173f50}
+.watchAuto,.watchRecap{font-size:13px;color:#315968;min-height:31px;gap:6px}
+.watchAuto:hover,.watchRecap:hover{text-decoration:underline}
+.watchAuto .ic,.watchRecap .ic{width:16px}
+.rowanLog{list-style:none;margin:0 0 10px;padding:0}
+.rowanLog li{display:flex;gap:14px;position:relative;align-items:flex-start;padding-bottom:17px}
+.rowanLog li:not(:last-child):before{content:"";position:absolute;top:38px;bottom:0;left:19px;border-left:1px dashed #b1a075}
+.noteSeal .medal{width:39px}.rowanLog b{display:block;color:#214e58}
+.rowanLog small{color:#805f30;font-weight:600}.rowanLog p{font-size:13px;margin:5px 0}
+.rowanLog .noteWhy{margin-top:9px;font-style:italic}
+.practiceStep{padding:5px 0 21px}
+.practiceStep h3{margin:15px 0 6px}.practiceStep p{font-size:13px}
+.winning{display:flex;align-items:center;gap:18px;padding:13px 18px 16px;background:linear-gradient(120deg,#15382f,#316651);color:var(--paper);border-radius:10px}
+.winning .kicker{margin-bottom:4px;color:#ffd98b}
+.winning h3{margin:0;color:var(--paper);font-size:25px}
+.rosette{position:relative;isolation:isolate;display:block;padding-bottom:7px}
+.rosette i{position:absolute;top:70%;left:16%;height:36%;width:68%;background:#b64828;clip-path:polygon(15% 0,85% 0,100% 100%,75% 73%,54% 93%,50% 7%,46% 93%,25% 73%,0 100%);z-index:-1}
+.results td{font-size:14px;position:relative;isolation:isolate;font-variant-numeric:tabular-nums}
+.results td i{height:62%;position:absolute;top:19%;right:2px;transform-origin:right;background:#c5ddc3;border-radius:4px;z-index:-1}
+.results td.minusVP i{background:#f2ccb3}.results tr:last-child th{color:#194231;background:#e9e0c5}
+.results .scroll th:not(:first-child){min-width:52px}
+@media(max-height:700px) and (min-width:731px){.watchHead,.observed{padding:11px 15px}.watchControls{gap:3px;padding:6px 12px}.watchScene{height:78px}.watchArt{height:65px;width:65px}.teachWhy{margin-top:10px;padding-top:10px}}
+@media(max-width:730px){
+ #activity{inset:7px 5px auto}.actionSlip{padding:7px 10px 7px 7px;gap:9px}
+ .actionCaption b{font-size:14px}.actionCaption small{font-size:11px}
+ .resultArt,.actionSeal .medal{width:38px;height:38px}
+ .change,.change strong{font-size:11px}.change{gap:3px;padding:3px 5px}.change .ic{width:14px;height:14px}.resultChips{gap:4px;margin-top:4px}
+ .watchHead{padding:4px 13px;min-height:40px}.watchHead>div{display:flex;align-items:center;gap:12px}.watchHead .kicker{margin-bottom:0}.watchHead h2{font-size:19px}
+ .watchBody{position:relative}.watchScene{position:absolute;top:10px;right:15px;width:62px;height:62px;border-radius:12px}
+ .watchScene>svg{border-radius:12px}.watchArt{height:54px;width:54px;border-width:2px}.watchEmblem .medal{width:44px}
+ .observed{padding:10px 13px}.observed .kicker,.observed h2,.observed p{padding-right:74px}.observed .kicker{font-size:10px;margin-bottom:4px}
+ .observed h2{font-size:20px}.observed p{font-size:13px;margin:6px 0}.observed .resultChips{margin-top:10px}
+ .teachWhy{font-size:13px;margin-top:9px;padding-top:8px;gap:7px}.teachWhy .ic{width:16px;height:16px}
+ .watchControls{padding:6px 10px;grid-template-columns:1fr 1fr;gap:5px}
+ .watchControls .solid{grid-column:1/-1;grid-row:1;padding:8px;min-height:38px;font-size:14px}.watchAuto,.watchRecap{font-size:12px;min-height:29px;gap:5px}
+ .watchAuto:last-child:nth-child(2),.watchControls .watchRecap:nth-last-child(2){grid-column:1/-1}
+ .winning h3{font-size:21px}
+}
+@media(max-height:530px){.watchScene{display:none}.watchBody{overflow:visible}.observed p,.observed h2,.observed .kicker{padding-right:0}}

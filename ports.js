@@ -2,7 +2,7 @@
 // the current space. Harbour upgrades are a separate last movement step.
 import {boardTrace} from './board.js';
 
-const sockets = [
+export const sockets = [
   ['aux0','Double cash'],['aux1','Double draw and discard'],
   ['aux2a','Certificate'],['aux2b','Certificate'],
   ['aux3a','Ship'],['aux3b','Ship'],['aux4a','Pathfinder'],['aux4b','Pathfinder'],
@@ -282,7 +282,7 @@ function sail(s,p,e,ctx){
   }
   return [...upgrades,...moves,skip(remote?'Skip remote placement':'End sailing','Stay here',{sea:true})];
 }
-const storeBonuses=[
+export const storeBonuses=[
   [0,1,'+1 permanent wool'],[1,2,'2 VP'],[3,4,'4 VP'],[5,6,'1 exchange token'],
   [6,7,'£3'],[7,8,'1 gold'],[8,9,'+1 permanent certificate']
 ];
@@ -425,7 +425,7 @@ export function portChoices(s,p,e,ctx){
 }
 
 function deckOf(p){return [...p.hand,...p.deck,...p.discard];}
-function records(s,p,deck){
+export function records(s,p,deck){
   const owned=Object.values(s.buildings).filter(b=>b.owner===p.id);
   return {
     building:owned.length,craft2:owned.filter(b=>b.crafts>=2).length,craft4:owned.filter(b=>b.crafts>=4).length,

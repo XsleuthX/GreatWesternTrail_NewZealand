@@ -15,7 +15,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('trail.nz.1.tutorial')));
  const regular=()=>page.evaluate(()=>localStorage.getItem('trail.nz.1.save'));
  try{
-  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.goto(pathToFileURL(path.resolve(fs.existsSync('art/flock.png')?'index.html':'dist/index.html')).href);
   await shot('tutorial-menu');
   await click('practice');await page.locator('form button').click();await click('menu');await click('home');
   const before=await regular();assert.ok(before);
@@ -35,7 +35,24 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
   await page.setViewportSize({width:390,height:844});await shot('tutorial-mobile');await pick();await page.setViewportSize({width:1280,height:800});
   await click('notes');await shot('tutorial-notes');await click('close');
   for(let i=4;i<=8;i++){
-    if(await button('skipBot').count())await click('skipBot');
+    if(await button('stepBot').count()){
+      assert.equal(await button('skipBot').count(),0);
+      await click('stepBot');await shot('rowan-decision');
+      await page.waitForTimeout(1200);
+      assert.equal((await saved()).lesson.rowan.events.length,1);
+      await page.reload();await click('tutorial');await click('continueLesson');
+      assert.equal((await saved()).lesson.rowan.events.length,1);
+      let turnSteps=1;
+      while(await button('stepBot').count()){
+        await click('stepBot');
+        assert.equal((await saved()).lesson.rowan.events.length,++turnSteps);
+        if(turnSteps===5)await shot('rowan-purchase');
+        if(turnSteps>10)throw Error('First turn did not end');
+      }
+      assert.equal(turnSteps,6);
+      await click('recap');assert.equal(await page.locator('.rowanLog li').count(),6);
+      await shot('rowan-recap');await click('close');await click('returnTurn');
+    }
     assert.equal((await saved()).lesson.index,i);
     if(i===8)await shot('tutorial-map');
     await pick();
@@ -49,10 +66,11 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
     const next=await page.evaluate(()=>{
       const el=k=>document.querySelector('[data-do="'+k+'"]');
       const save=()=>JSON.parse(localStorage.getItem('trail.nz.1.tutorial'));
+      if(el('returnTurn')){el('returnTurn').click();return {bot:true}}
       if(save().state.phase==='end')return {end:true};
       const review=document.querySelector('[data-do^="answer:"]');
       if(review)return {review:review.dataset.do.split(':')[1]};
-      if(el('skipBot')){el('skipBot').click();return {bot:true}}
+      if(el('stepBot')){el('stepBot').click();return {bot:true}}
       const chosen=document.querySelector('#panel .choice.recommended');
       if(!chosen)throw Error('Missing recommendation for '+save().state.prompt);
       const rec=chosen.dataset.option,index=save().lesson.index;

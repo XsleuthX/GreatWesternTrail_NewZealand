@@ -7,24 +7,36 @@ import {suggest} from './practice.js';
 import {tutorialGame,coach,afterChoice,reviews,availableReviews,nextReview} from './coach.js';
 import {introduction,tutorialHeader,lessonPane,pinFocus,lessonFocus,quiz,notebook,finishLesson} from './tutorial-ui.js';
 import {connectRoom} from './network.js';
-import {esc,icon,cmd,photo,neutral,titleOf,tileOf,handCard,cardDetail,station,markets,atlas,guide} from './ui.js';
+import {esc,icon,cmd,photo,neutral,titleOf,tileOf,handCard,cardDetail,atlas} from './ui.js';
+import {stationBoard,highlightPiece} from './station.js';
+import {onCollectionClick} from './collection.js';
+import {marketBoard,onMarketClick} from './markets.js';
+import {shippingBoard,onShippingClick} from './shipping.js';
+import {handbook,onBookClick} from './handbook.js';
+import {describeMove} from './moments.js';
+import {observePanel,turnNotes,recordStep,practicePanel} from './observe.js';
+import {stage,celebrate,cancelEffects,scoreCeremony,scoreHeading} from './motion.js';
 const $=id=>document.getElementById(id);
 const app=$('app'),modal=$('dialog'),notice=$('notice');
 const read=(key,fallback=null)=>{try{return JSON.parse(localStorage.getItem('trail.nz.1.'+key))??fallback}catch{return fallback}};
 const write=(key,data)=>{try{localStorage.setItem('trail.nz.1.'+key,JSON.stringify(data));return true}catch{return false}};
 const serverDefault=location.hostname.endsWith('.github.io')?'':location.protocol.startsWith('http')?(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play':'ws://127.0.0.1:8787/play';
 let s,mode,opts=[],world,manualSea=null,markers={},lastPoints={},net=null,remote=null;
-let busy=false,aiTimer,noticeTimer,confirmId=null,history=[],status='',boardMode=read('board',false);
-let lesson=null,tip=null;
-let fast=read('fast',matchMedia('(prefers-reduced-motion: reduce)').matches);
+let busy=false,aiTimer,noticeTimer,confirmId=null,history=[],boardMode=read('board',false);
+let lesson=null,tip=null,playThrough=false,botResult=null,submitted=null;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let fast=read('fast',false)||reduced.matches;
+reduced.addEventListener('change',e=>{if(e.matches){fast=true;cancelEffects()}});
 const actor=()=>s.actor??s.active;
 const player=()=>s.players[actor()];
 const seat=()=>net?remote.seat:mode==='practice'||lesson?0:actor();
 const myTurn=()=>seat()===actor();
 const isBot=()=>!!(mode==='practice'||lesson)&&actor()!==0&&s.phase!=='end';
+const watching=()=>!!lesson&&(lesson.watching||isBot());
+const shown=()=>watching()?1:s.active;
 const pending=()=>s.pending?.[0]?.type;
-const seeSea=()=>manualSea??(opts.some(o=>o.sea)||['sail','upgradePort','master','remote'].includes(pending()));
-const point=(label,k,n)=>`<span class="resource${lessonFocus(tip)===k?' teaching':''}" title="${esc(label)}">${icon(k)}<b>${esc(n)}</b><small>${label}</small></span>`;
+const seeSea=()=>manualSea??(watching()?!!lesson.rowan?.events.at(-1)?.sea:opts.some(o=>o.sea)||['sail','upgradePort','master','remote'].includes(pending()));
+const point=(label,k,n)=>`<button class="resource${lessonFocus(tip)===k?' teaching':''}" data-do="${k==='map'?'station:flock':'handbook:symbols'}" data-stat="${k}" title="${esc(label)} · ${k==='map'?'Open track':'Read symbol'}">${icon(k)}<b>${esc(n)}</b><small>${label}</small></button>`;
 const tools=(key,label,i)=>cmd(key,'',i,'iconbtn',label);
 function tell(text){notice.textContent=text;notice.classList.add('show');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.classList.remove('show'),3500)}
 function hide(){
@@ -45,9 +57,10 @@ function open(title,content,locked=false,wide=false){
 const crest=`<svg class="crest" viewBox="0 0 126 54" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
   <circle cx="84" cy="17" r="12" fill="currentColor" stroke="none"/><path d="M3 42h120M17 48h85M7 38 39 7l21 21 8-9 22 19m-39-1 8-9m28 7 9-9 20 12M25 22l11-4 7 5 4-7M21 37h45m9 11 11-1"/></svg>`;
 function home(){
+  cancelEffects();playThrough=false;botResult=submitted=null;
   clearTimeout(aiTimer);net?.close();net=remote=null;
   world?.dispose();world=null;busy=false;manualSea=null;
-  s=null;lesson=null;tip=null;hide();history=[];status='';app.classList.remove('busy');
+  s=null;lesson=null;tip=null;hide();history=[];app.classList.remove('busy');
   const old=read('save'),room=read('seat'),saved=read('tutorial');
   app.innerHTML=`<main class="welcome">
     <div class="painting"></div><div class="shade"></div>
@@ -61,7 +74,7 @@ function home(){
       ${cmd('hotseat','Pass and play','people','light')}
       ${cmd('online','Online table','boat','light')}
       ${room?cmd('resume','Rejoin room '+esc(room.room),'next','light'):''}
-      ${cmd('help','How to play','help','plain')}
+      ${cmd('help','Player handbook','book','plain')}
     </div></section>
     <footer>South Island &nbsp; / &nbsp; Unofficial adaptation <span>1–4 players</span></footer>
   </main>`;
@@ -113,10 +126,18 @@ function join(url,request){
       return;
     }
     if(initial||changed){hide();manualSea=null}
+    const old=s;
+    const before=!initial&&changed?stage(seat()):null;
+    const action=before&&submitted&&submitted.revision+1===data.revision&&data.by===remote.seat?submitted.option:null;
+    if(changed)submitted=null;
     s=data.state;
     if(!world)mount();
     render(!initial&&changed&&!busy?data.move:null);
-  },(message,fatal)=>{if(fatal)home();tell(message)});
+    if(before){
+      const option={...data.move,...action,player:data.by??data.move?.player??old.actor};
+      present(before,option,old,describeMove(old,option,s));
+    }
+  },(message,fatal)=>{submitted=null;if(fatal)home();tell(message)});
 }
 function loadLocal(save,resuming=false){
   hide();s=save.state;mode=save.mode;lesson=save.lesson??null;tip=null;history=[];
@@ -129,13 +150,14 @@ function mount(){
     <header id="header"></header>
     <section class="view">
       <div id="scene"></div><div id="pins"></div>
-      <div id="crumb"></div><div id="cam"></div><div id="message"></div>
+      <div id="crumb"></div><div id="cam"></div><div id="message"></div><div id="activity" role="status" aria-live="polite" aria-atomic="true"></div>
     </section>
     <aside id="panel"></aside><section id="tray"></section>
   </main>`;
   createRenderer();
 }
 function createRenderer(){
+  cancelEffects();
   world?.dispose();busy=false;app.classList.remove('busy');lastPoints={};
   const callbacks={onProject(points){lastPoints=points;position()},
     onBusy(b){busy=b;app.classList.toggle('busy',b);if(!b&&s)queueBot()}};
@@ -153,8 +175,8 @@ function position(){
  }
 }
 function mapView(move){
-  const sea=seeSea(),p=s.players[s.active],focus=sea?p.ship:p.pos;
-  const actions=opts.filter(x=>x.target&&!!x.sea===sea),targets=[...new Set(actions.map(o=>o.target))];
+  const sea=seeSea(),p=s.players[shown()],focus=sea?p.ship:p.pos;
+  const actions=watching()||isBot()?[]:opts.filter(x=>x.target&&!!x.sea===sea),targets=[...new Set(actions.map(o=>o.target))];
   const keys=sea?['dock',...Object.values(harbours).flatMap(x=>x.at)]:[...Object.keys(s.buildings),...Object.keys(s.hazards),'Wellington','start'];
   markers={};$('pins').replaceChildren();
   for(const id of new Set([...keys,...targets,...s.players.map(pl=>sea?pl.ship:pl.pos)])){
@@ -179,7 +201,7 @@ function mapView(move){
   }
   $('crumb').innerHTML=(sea?icon('boat')+' Sea routes':icon('map')+' '+esc(titleOf(s,p.pos)))+(boardMode?' · 2D':'');
   $('cam').innerHTML=tools('plus','Zoom in','plus')+tools('minus','Zoom out','minus')+tools('follow','Follow player','follow')+tools('overview','Overview','map')+tools('sea',sea?'Return to trail':'Inspect sea routes',sea?'home':'boat');
-  world.update({players:s.players,active:s.active,focus,sea,move:fast?null:move,buildings:s.buildings,hazards:s.hazards,targets});
+  world.update({players:s.players,active:shown(),focus,sea,move:fast?null:move,buildings:s.buildings,hazards:s.hazards,targets});
   if(tip?.option.path&&!busy&&!!tip.option.sea===sea)world.preview?.(tip.option.path);
   position();
 }
@@ -214,7 +236,17 @@ function optionList(options=opts){
 function guidedOptions(){
  const rest=opts.filter(o=>o!==tip.option);
  const alternatives=rest.length?`<details class="others" ${tip.opening?'':'open'}><summary>Other choices (${rest.length})</summary>${optionList(rest)}</details>`:'';
- return `${lessonPane(tip)}<div class="recommendedLabel">${icon('star')}Suggested action</div>${actionHTML(tip.option)}${alternatives}`;
+ return `${lessonPane(tip)}<div class="recommendedLabel">${icon('star')}Suggested action</div>${actionHTML(tip.option)}${componentLink()}${alternatives}`;
+}
+function componentLink(){
+ const has=re=>opts.some(o=>re.test(o.id));
+ let link;
+ if(has(/^(disc|house|aux):/))link=['station',has(/^house:/)?'Choose a storehouse':has(/^disc:/)?'See the disc slots':'See auxiliary actions','home'];
+ else if(has(/^(post:|sail:|upgrade:)/))link=has(/^post:/)?['shipping:posts','Choose on the post board','bag']:['shipping:harbours','See the harbour chart','boat'];
+ else if(has(/^(buy|hire|invest|objective|foresightA|foresightB):/))link=pending()==='playObjective'?['station:collection','Inspect objectives','star']:['markets','Choose on the market board','bag'];
+ else if(has(/^(build|place):/))link=['station:collection','Review building tiles','home'];
+ if(!link)return '';
+ return cmd(...link,'componentLink');
 }
 function review(key){
  if(!lesson||!availableReviews(s).includes(key))return;
@@ -224,37 +256,40 @@ function review(key){
 function render(move=null){
  if(!world||!s)return;
  opts=net?remote.options:choices(s);
- tip=coach(s,lesson,opts);
- const p=player(),mine=s.players[seat()],end=s.phase==='end';
+ const watch=watching();
+ tip=watch?null:coach(s,lesson,opts);
+ const p=watch?s.players[1]:player(),mine=s.players[seat()],stats=(watch||isBot())?p:mine,end=s.phase==='end';
  const phase=pending()==='firstDisc'?'Pathfinder':s.phase==='first'?'Getting started':s.phase==='move'?'A · Movement':end?'Final scores':p.pos==='Wellington'?'Wellington':'B · Location';
  const local=s.buildings[p.pos],title=s.prompt||titleOf(s,p.pos);
  const localStop=s.phase==='action'&&!pending()&&local&&!s.closed;
  const heading=localStop&&local.owner<0?local.tile+' · '+titleOf(s,p.pos):title.split(' · ')[0];
  const subhead=localStop&&local.owner<0?'Choose local actions or one auxiliary action.':title.split(' · ').slice(1).join(' · ')||'Choose an available action.';
- $('header').innerHTML=`<div class="identity">${cmd('menu','','menu','iconbtn','Game menu')}<i class="pawn" style="--colour:${p.color}"></i><div><b>${esc(p.name)}</b><small>${end?'Game over':'Turn '+s.turn} ${net?'· '+esc(remote.room):''}</small></div></div>
-   <div class="resources">${point('Pounds','goldcoin','£'+mine.money)}${point('Gold','gold',mine.gold)}${point('Certificates','certificate',mine.cert)}${point('Exchange','exchange',mine.exchange)}${point('Steps','path',mine.steps)}${point('Pathfinder','map',mine.pathfinder)}</div>
-   <div class="utility">${tools('log','Turn history','log')}${tools('help','Rules','help')}${tools('menu','Game menu','menu')}</div>`;
+ $('header').innerHTML=`<div class="identity">${cmd('menu','','menu','iconbtn','Game menu')}<i class="pawn" style="--colour:${p.color}"></i><div><b>${esc(p.name)}</b><small>${watch?'Turn '+(lesson.rowan?.turn??s.turn):end?'Game over':'Turn '+s.turn} ${net?'· '+esc(remote.room):''}</small></div></div>
+   <div class="resources" data-owner="${stats.id}">${point('Pounds','goldcoin','£'+stats.money)}${point('Gold','gold',stats.gold)}${point('Certificates','certificate',stats.cert)}${point('Exchange','exchange',stats.exchange)}${point('Steps','path',stats.steps)}${point('Pathfinder','map',stats.pathfinder)}</div>
+   <div class="utility">${tools('log','Turn history','log')}${tools('help','Player handbook','book')}${tools('menu','Game menu','menu')}</div>`;
  const safe=myTurn()&&!isBot();
  const prompt=`<header class="prompt"><div class="kicker">${esc(phase)}${s.finalBy!=null&&!end?' · Last turn':''}</div>
    <h2>${esc(end?'The final tally':safe?heading:p.name+'’s turn')}</h2>
    <p>${esc(end?'All twelve categories scored.':safe?subhead:isBot()?'Rowan is planning the next move.':opts.length?'You can spend an exchange token while you wait.':'Waiting for the active player.')}</p>
    ${localStop&&neutral[tileOf(s,p.pos)]?'<p class="advice">'+esc(neutral[tileOf(s,p.pos)][1])+'</p>':''}
    </header>`;
- $('panel').innerHTML=`${lesson&&!end?tutorialHeader(s,lesson,tip,isBot(),prompt):prompt}
+ $('panel').classList.toggle('observing',watch);
+ $('panel').innerHTML=watch?observePanel(s,lesson,playThrough):`${lesson&&!end?tutorialHeader(s,lesson,tip,isBot(),prompt):prompt}
    <div class="options ${tip?'lessonOptions':''}">
-    ${end?cmd('score','View final scores','certificate','solid'):isBot()?'<div class="opponent">'+icon('sun')+'<p>'+esc(status||'Planning a route…')+'</p></div>'+cmd('skipBot','Finish computer turn','fast','outline'):tip?guidedOptions():optionList()}
+    ${end?cmd('score','View final scores','certificate','solid'):isBot()?practicePanel(botResult):tip?guidedOptions():componentLink()+optionList()}
    </div>
    <footer class="panelFoot"><span>Bonus market &nbsp; ${s.marker===7?'Closed':(s.marker+1)+' / 7'}</span><div class="track">${s.bonusMarket.map((row,i)=>'<i class="'+(i<s.marker?'past':i===s.marker?'current':'')+'"></i>').join('')}</div>
    ${lesson?tools('notes','Tutorial notebook','book'):''}
    ${!net&&!end&&!isBot()?(!tip?tools('hint','Suggest a choice','help'):'')+tools('undo','Undo last decision','undo'):''}</footer>`;
- $('tray').innerHTML=`<div class="handinfo"><b>${esc(myTurn()?'Your flock':mine.name+'’s flock')}</b><small>${mine.deck.length} draw · ${mine.discard.length} out</small>
-    ${cmd('station','Station','home','tbutton')}</div>
+ $('tray').innerHTML=`<div class="handinfo"><b>${esc(myTurn()||lesson||mode==='practice'?'Your flock':mine.name+'’s flock')}</b><small>${mine.deck.length} draw · ${mine.discard.length} out</small>
+    ${cmd('station','Player board','home','tbutton','Player board')}</div>
    <div class="hand">${mine.hand.map(k=>handCard(k)).join('')||'<span>No cards in hand</span>'}</div>
-   <div class="trayTools">${cmd('markets','Markets','bag','tbutton')}${cmd('atlas','Guide','map','tbutton')}</div>`;
+   <div class="trayTools">${cmd('markets','Markets','bag','tbutton','Markets')}${cmd('shipping','Shipping','boat','tbutton','Trading posts and harbours')}${cmd('atlas','Guide','map','tbutton','Field guide')}</div>`;
  const focus=pinFocus(s,tip);
  document.querySelectorAll('#tray .card').forEach((el,i)=>el.classList.toggle('teaching',focus.includes(mine.hand[i])));
- $('message').textContent=(tip&&lesson.last)||s.log.at(-1)||'';
+ $('message').textContent=watch?'':(tip&&lesson.last)||s.log.at(-1)||'';
  mapView(move);
+ if(watch){queueBot();return}
  if(end){showScore();return}
  const check=lesson&&nextReview(s,lesson);
  if(check&&!modal.className)return review(check);
@@ -266,37 +301,56 @@ function handoff(){
 function run(o,automatic=false){
  if(!o||!s||busy||s.phase==='end')return;
  manualSea=null;
- if(net){net.act(o.id,remote.revision);return}
- const old=s;
+ if(net){submitted={revision:remote.revision,option:o};net.act(o.id,remote.revision);return}
+ const old=s,before=stage(seat());
  try{s=act(s,o.id)}catch(err){tell(err.message);console.error(err);return}
+ const result=describeMove(old,o,s);
  if(!automatic){
    history.push({state:old,lesson});if(history.length>30)history.shift();
    if(lesson)lesson=afterChoice(lesson,old,o,s);
  }
- status=o.label;
+ botResult=automatic?result:null;
+ if(lesson){
+   if(automatic)lesson=recordStep(lesson,old,o,s,result,!isBot());
+   else if(isBot())lesson={...lesson,watching:true,rowan:{turn:s.turn,events:[]}};
+ }
  persist();
  render(o.path?.length>1?{player:old.active,path:o.path,sea:!!o.sea}:null);
- if(mode==='hotseat'&&actor()!==(old.actor??old.active)&&s.phase!=='end')handoff();
+ if(mode==='hotseat'&&actor()!==(old.actor??old.active)&&s.phase!=='end'){cancelEffects();handoff();return}
+ present(before,o,old,result);
+}
+function present(before,o,old,result){
+ if(s.phase==='end'&&!watching())return;
+ if(!fast)world.celebrate?.(o,old,s);
+ celebrate(before,old,s,o,result,{fast,watch:watching()&&old.actor===1});
+}
+function stepBot(){
+ clearTimeout(aiTimer);
+ if(!world||!s||!isBot()||busy||modal.className)return;
+ const o=suggest(s,opts);
+ if(o)run(o,true);
+ else tell('No available action. Try undoing the last turn.');
 }
 function queueBot(){
  clearTimeout(aiTimer);
  if(!world||!s||!isBot()||busy||modal.className)return;
- aiTimer=setTimeout(()=>{
-   const o=suggest(s,opts);
-   if(o)run(o,true);
-   else tell('No available action. Try undoing the last turn.');
- },fast?90:510);
+ if(lesson&&(!playThrough||document.hidden))return;
+ const last=lesson?.rowan?.events.at(-1);
+ const duration=last?Math.max(3600,(last.title.length+last.detail.length+last.why.length)*31):1450;
+ aiTimer=setTimeout(stepBot,lesson?duration:fast?160:1500);
 }
+document.addEventListener('visibilitychange',()=>{if(lesson)queueBot()});
 function skipBot(){
+ if(lesson)return;
  clearTimeout(aiTimer);
  if(busy){tell('Finishing travel…');return}
  for(let i=0;isBot()&&i<100;i++){
    const o=suggest(s);if(!o)break;s=act(s,o.id);
  }
- persist();render();
+ cancelEffects();persist();render();
 }
 function select(o){
- if(!o||busy||isBot())return;
+ if(!o||busy||isBot()||watching())return;
  if(o.path?.length>1){
    confirmId=o.id;
    world.preview?.(o.path);
@@ -308,22 +362,24 @@ function select(o){
 function showScore(){
  const totals=net?remote.scores:s.players.map((p,i)=>score(s,i)),best=Math.max(...totals.map(o=>o.total));
  const winners=s.players.filter((_,i)=>totals[i].total===best);
- open('Final scores',`<h3>${winners.map(p=>esc(p.name)).join(' &amp; ')} ${winners.length>1?'tie':winners[0].name==='You'?'win':'wins'} · ${best} VP</h3>
+ cancelEffects();
+ open('Final scores',`${scoreHeading(winners,best)}
  ${lesson?finishLesson(s,lesson,totals[0]):''}
  <div class="scroll"><table><thead><tr><th>Category</th>${s.players.map(p=>'<th>'+esc(p.name)+'</th>').join('')}</tr></thead>
  <tbody>${Object.keys(totals[0].rows).map(key=>'<tr><td>'+esc(key)+'</td>'+totals.map(t=>'<td>'+t.rows[key]+'</td>').join('')+'</tr>').join('')}
  <tr><th>Total</th>${totals.map(t=>'<th>'+t.total+'</th>').join('')}</tr></tbody></table></div>
  ${cmd('home','Return to title','home','solid')}`,false,true);
+ scoreCeremony(modal,fast);
 }
 
 function menu(){
  open('Game menu',`<div class="menu">
    <p>${net?'Room '+esc(remote.room)+' · '+esc(s.players[seat()].name):(lesson?'Tutorial':'Local')+' autosave · Turn '+s.turn}</p>
    ${lesson?cmd('notes','Tutorial notebook','book','outline')+(s.phase!=='end'?cmd('toggleTips',lesson.paused?'Resume tips':'Pause tips',lesson.paused?'next':'pause','outline'):'')+cmd('askRestart','Restart tutorial','undo','outline'):''}
-   ${cmd('fast',fast?'Enable travel animation':'Skip travel animation',fast?'follow':'fast','outline')}
+   ${cmd('fast',fast?'Enable action animations':'Reduce motion',fast?'follow':'fast','outline')}
    ${cmd('board',boardMode?'Switch to 3D':'Switch to overhead board','map','outline')}
    ${cmd('log','Turn history','log','outline')}
-   ${cmd('help','How to play','help','outline')}
+   ${cmd('help','Player handbook','book','outline')}
    ${cmd('home','Return to title','home','outline')}
  </div>`);
 }
@@ -333,15 +389,16 @@ function inspectSite(id){
  const text=sea?(town?.description||'Sailing space'):h?`Pay up to £${h.fee} to the bank. Removal earns ${h.vp} VP.`:
    b?.owner>=0?`${s.players[b.owner].name} · Fee £${b.fee||0}`:
    neutral[tile]?.[1]||(id==='Wellington'?'Sell your flock and deliver to a trading post.':'Start the next trail here.');
- const actions=myTurn()?opts.filter(o=>o.target===id&&!!o.sea===sea):[];
+ const actions=myTurn()&&!watching()?opts.filter(o=>o.target===id&&!!o.sea===sea):[];
  open(sea?(town?.name||id.toUpperCase()):titleOf(s,id),
    `<div class="detail">${sea?'':photo(h?.type||tile)}<p>${esc(text)}</p></div>${actions.map(o=>actionHTML(o)).join('')}`);
 }
 function inspectCard(id){
- const actions=myTurn()?opts.filter(o=>o.card===id):[];
+ const actions=myTurn()&&!watching()?opts.filter(o=>o.card===id):[];
  open(cards[id]?.name||id,`<div class="detail">${photo(id)}<p>${esc(cardDetail(id))}</p></div>${actions.map(o=>actionHTML(o)).join('')}`);
 }
 function undo(){
+ cancelEffects();
  if(!history.length)return tell('No earlier decision in this session.');
  const prev=actor();
  const prior=history.pop();s=prior.state;
@@ -367,13 +424,40 @@ document.addEventListener('keydown',e=>{
   if(modal.className)hide();else if(s)menu();
  }
 });
+function showBook(chapter='turn'){
+ open('Player handbook',handbook(chapter,s,s?seat():0),false,true);
+ modal.querySelector('.sheet').classList.add('handbook-sheet');
+ modal.querySelector('.sheet').classList.toggle('quiet',fast);
+}
+function components(type,id){
+ const available=myTurn()&&!watching()&&!isBot()&&s.phase!=='end'?opts:[];
+ const html=type==='station'?stationBoard(s,seat(),available,id,tip?.option):
+            type==='markets'?marketBoard(s,seat(),available,id):shippingBoard(s,seat(),available,id);
+ open(type==='station'?s.players[seat()].name+' · Station':type==='markets'?'Markets':'Shipping',html,false,true);
+ const sheet=modal.querySelector('.sheet');
+ sheet.classList.add(type==='markets'?'market-sheet':type+'-sheet');
+ sheet.classList.toggle('quiet',fast);
+ const board=sheet.querySelector('.pb-surface');
+ if(board){
+   const recommended=board.querySelector('[data-offer="'+board.dataset.suggestion+'"]');
+   if(recommended)highlightPiece(recommended,available);
+   const look=e=>{if(e.pointerType!=='touch'&&(!recommended||e.type==='focusin'))highlightPiece(e.target.closest('.pb-cell'),available)};
+   board.addEventListener('pointerover',look);board.addEventListener('focusin',look);
+ }
+}
 document.addEventListener('click',e=>{
+ if(e.target.closest('.handbook-sheet')&&onBookClick(e.target))return;
+ if(e.target.closest('.market-sheet')&&onMarketClick(e.target))return;
+ if(e.target.closest('.shipping-sheet')&&onShippingClick(e.target))return;
+ if(e.target.closest('.station-sheet')&&onCollectionClick(e.target))return;
+ const piece=e.target.closest('.pb-cell');
+ if(piece)return highlightPiece(piece,opts,true);
  if(e.target===modal&&!modal.classList.contains('lock'))return hide();
  const el=e.target.closest('[data-do]');if(!el)return;
  const [k,...rest]=el.dataset.do.split(':'),id=rest.join(':');
  if(k==='close')return hide();
  if(k==='home')return home();
- if(k==='help')return open('How to play',guide);
+ if(k==='help'||k==='handbook')return showBook(id||'turn');
  if(k==='tutorial')return open('Learn to play',introduction(read('tutorial')));
  if(k==='askRestart')return open('Restart tutorial?',`<p>This will replace only your tutorial progress. Your regular saved game is safe.</p>${cmd('beginLesson','Restart tutorial','undo','solid')}${cmd('close','Cancel','back','outline')}`);
  if(k==='beginLesson'){if(s)home();return loadLocal(tutorialGame())}
@@ -385,6 +469,17 @@ document.addEventListener('click',e=>{
  if(busy&&['pick','confirm','hint','undo','site','sea'].includes(k))return tell('Finishing travel…');
  switch(k){
    case 'notes':if(lesson)open('Tutorial notebook',notebook(s,lesson,tip));return;
+   case 'recap':if(lesson?.rowan)open('Rowan’s turn · '+lesson.rowan.turn,turnNotes(lesson.rowan));return;
+   case 'stepBot':if(watching()&&!busy)stepBot();return;
+   case 'autoBot':
+     if(!watching()||!isBot())return;
+     playThrough=!playThrough;
+     $('panel').innerHTML=observePanel(s,lesson,playThrough);
+     if(playThrough&&!lesson.rowan?.events.length)stepBot();else queueBot();
+     return;
+   case 'returnTurn':
+     if(!watching()||isBot()||busy)return;
+     lesson={...lesson,watching:false};manualSea=null;cancelEffects();persist();render();return;
    case 'toggleTips':if(lesson){lesson={...lesson,paused:!lesson.paused};hide();persist();render()}return;
    case 'review':return review(id);
    case 'answer':{
@@ -395,12 +490,11 @@ document.addEventListener('click',e=>{
      return;
    }
    case 'menu':return menu();
-   case 'fast':fast=!fast;write('fast',fast);hide();return tell(fast?'Instant travel enabled.':'Follow camera enabled.');
+   case 'fast':fast=!fast;write('fast',fast);cancelEffects();hide();return tell(fast?'Reduced motion enabled.':'Action animations enabled.');
    case 'board':boardMode=!boardMode;write('board',boardMode);hide();createRenderer();return render();
-   case 'log':return open('Turn history','<ol class="events">'+s.log.slice().reverse().map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>');
-   case 'markets':return open('Markets',markets(s),false,true);
+   case 'log':return open('Turn history',(lesson?.rowan?.events.length?cmd('recap','Review Rowan’s actions','eye','noteLine'):'')+'<ol class="events">'+s.log.slice().reverse().map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>');
+   case 'markets':case 'shipping':case 'station':return components(k,id);
    case 'atlas':return open('Field guide',atlas(s),false,true);
-   case 'station':return open(s.players[seat()].name+' · Station',station(s,seat()),false,true);
    case 'card':return inspectCard(id);
    case 'site':return inspectSite(id);
    case 'plus':return world.zoom(1.25);

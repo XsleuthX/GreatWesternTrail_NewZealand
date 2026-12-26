@@ -1,0 +1,166 @@
+/* Linen spine, deep green chapter index and illustrated pages. */
+.sheet.handbook-sheet{width:min(990px,95vw);height:min(810px,93vh);height:min(810px,93dvh)}
+.handbook-sheet>header{padding:11px 18px 11px 24px;background:#f7eacb;border-bottom:1px solid #d7c190;flex:none}
+.handbook-sheet>header h2{font-size:25px;color:#214838}
+.handbook-sheet>.paperbody{padding:0;flex:1}
+.hb-book{display:grid;grid-template-columns:188px minmax(0,1fr);min-height:100%;background:linear-gradient(90deg,#173f34 188px,transparent 188px)}
+.hb-book h4{margin:21px 0 10px;font-size:11px;letter-spacing:.13em;color:#825721}
+.hb-nav{padding:21px 12px;position:sticky;top:0;align-self:start;color:#f9edce;max-height:100%;overflow:auto;scrollbar-width:thin}
+.hb-nav h4{color:#f0c374;margin:3px 12px 18px}
+.hb-nav button{width:100%;justify-content:flex-start;text-align:left;gap:11px;padding:12px;border-radius:6px;font-size:14px;font-weight:500;margin-bottom:4px}
+.hb-nav .ic{color:#f0c374;width:18px;height:18px}
+.hb-nav button:hover{background:#ffffff18}
+.hb-nav [aria-current=page]{background:#ffdf9e;color:#153e32;font-weight:700}
+.hb-nav [aria-current=page] .ic{color:#795322}
+.hb-nav [aria-current=page]:hover{background:#ffe8b7}
+.hb-paper{padding:23px clamp(18px,3.4vw,44px) 20px;min-width:0;line-height:1.48;font-size:14.5px;background:linear-gradient(90deg,#60351114,transparent 12px)}
+.hb-folio{display:flex;align-items:center;gap:10px;color:#886431;font:700 10px/1.3 'Segoe UI',sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.hb-folio i{height:1px;flex:1;background:var(--line)}
+.hb-paper h3{font-size:clamp(29px,3.3vw,39px);margin:10px 0 8px;color:#163f33;letter-spacing:-.04em}
+.hb-paper p{margin:4px 0 0;color:#3e5448}
+.hb-paper strong,.hb-paper b{color:#183f32}
+.hb-paper .hb-lead{font-size:16px;margin:8px 0 17px}
+.hb-link{color:#235e4a;gap:4px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.hb-link .ic{width:15px;height:15px}
+.hb-link:hover{color:#89471e}
+.hb-row,.hb-note{display:flex;align-items:flex-start;gap:13px;margin-top:16px}
+.hb-row>i{display:grid;place-items:center;flex:none;width:34px;height:34px;background:#e5e7cd;color:#365c42;border-radius:50%}
+.hb-row p{margin:2px 0 0}
+.hb-note{background:#f5e6c1;border-left:3px solid #b88031;padding:12px 14px;color:#504c31;border-radius:0 7px 7px 0}
+.hb-note .ic{color:#936428;margin-top:1px}
+.hb-phases,.hb-dictionary,.hb-buildings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}
+.hb-phases{border-block:1px solid var(--line);padding:15px 0}
+.hb-phases p{font-size:14px;margin-top:7px}
+.hb-badge{display:inline-flex;align-items:center;gap:7px;font-weight:650;font-size:14px;color:#244e3b}
+.hb-badge .ic{width:17px;height:17px;color:#976825}
+.hb-phases .hb-badge{font-size:16px}
+.hb-phases .ic{width:21px;height:21px}
+.hb-more{padding:10px 0;margin-top:15px;border-block:1px solid var(--line)}
+.hb-more summary{font-size:14px;color:#1f5740;text-transform:none;letter-spacing:0;margin:2px 0;padding:4px}
+.hb-more summary:hover{text-decoration:underline}
+.hb-more[open]{padding-bottom:19px}
+.hb-demo{margin:10px 0 16px;background:#fffaf0;border:1px solid #cdba93;border-radius:10px;overflow:hidden;box-shadow:0 2px 2px #63431b0a}
+.hb-controls{display:flex;flex-wrap:wrap;gap:5px;padding:6px;background:#f0e5c7}
+.hb-controls button,.hb-quiz button{flex:auto;min-height:36px;border-radius:6px;color:#385340;font-size:14px;padding:6px 10px}
+.hb-controls button:hover,.hb-quiz button:hover{background:#fff8df}
+.hb-controls button[aria-pressed=true],.hb-quiz button.hb-right{background:#245940;color:#fff6dc}
+.hb-caption{padding:12px 16px 13px}
+.hb-caption p{margin-top:2px;font-size:14px}
+.hb-wide-art{display:block;width:100%;height:auto}
+.hb-wide-art text{font-family:'Segoe UI',sans-serif}
+.hb-trace{stroke-dasharray:100;animation:hb-trace 1.35s cubic-bezier(.35,.15,.65,1)}
+.hb-high,.hb-low{transform:translate(490px,94px);animation:hb-high 1.65s ease-in-out}
+.hb-low{transform:translate(490px,108px);animation-name:hb-low}
+.hb-voyage{transform:translate(422px,106px);animation:hb-voyage 1.45s ease-in-out}
+.hb-built{animation:hb-pop .48s 1.37s both}
+@keyframes hb-trace{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes hb-high{
+  0%{transform:translate(112px,84px)}24%{transform:translate(198px,67px)}
+  43%,58%{transform:translate(302px,65px)}80%{transform:translate(402px,76px)}
+  100%{transform:translate(490px,94px)}
+}
+@keyframes hb-low{
+  0%{transform:translate(112px,112px)}25%{transform:translate(191px,126px)}
+  50%{transform:translate(291px,134px)}75%{transform:translate(403px,126px)}
+  100%{transform:translate(490px,108px)}
+}
+@keyframes hb-voyage{
+  0%{transform:translate(140px,109px) rotate(3deg)}
+  30%{transform:translate(193px,118px) rotate(-3deg)}
+  60%{transform:translate(312px,120px) rotate(2deg)}
+  100%{transform:translate(422px,106px)}
+}
+@keyframes hb-pop{
+  0%{opacity:0;transform:translateY(-13px) scale(.6)}
+  75%{opacity:1;transform:translateY(1px) scale(1.05)}
+  100%{transform:none}
+}
+.hb-buildings,.hb-dictionary{grid-template-columns:1fr 1fr;gap:13px 21px}
+.hb-dictionary .hb-row{margin-top:5px;gap:9px}
+.hb-buildings>div{display:flex;gap:11px;align-items:flex-start}
+.hb-buildings img{flex:none;width:clamp(56px,6.4vw,76px);height:auto;border-radius:8px}
+.hb-buildings p,.hb-dictionary p{font-size:13.5px}
+.hb-sequence,.hb-sale{display:flex;align-items:center;justify-content:space-evenly;gap:8px;padding:15px 14px;background:linear-gradient(110deg,#e0e3bf,#f5ebce);border-bottom:1px solid #d8cfb3}
+.hb-sequence>div,.hb-fleece,.hb-money{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1;text-align:center;min-width:0;line-height:1.27;font-size:14px}
+.hb-sequence>div,.hb-fleece,.hb-money,.hb-sequence>.ic{animation:hb-resolve .42s calc(var(--hb-i,0)*.24s) both}
+.hb-sequence img,.hb-sequence>div>.ic{width:70px;height:70px;object-fit:cover;border-radius:50%;border:2px solid #fff8df;box-shadow:0 2px 4px #21231430;margin-bottom:3px}
+.hb-sequence>div>.ic,.hb-money>.ic{background:#285946;color:#ffe3a7;padding:13px}
+.hb-sequence>.ic{width:21px;height:21px;color:#946426;stroke-width:2.5}
+.hb-sequence small{font-size:12px;color:#526347}
+.hb-caption+.hb-caution{padding:0 16px 15px;margin:0;color:#60553c;font-size:14px}
+.hb-sale{padding:15px clamp(14px,4vw,50px);gap:clamp(7px,1.7vw,20px)}
+.hb-fleece{max-width:125px;align-self:stretch;background:#fff2cd;padding:4px;border-radius:8px;border:1px solid #fdf7e4;box-shadow:0 2px 5px #0002}
+.hb-fleece img{width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:5px}
+.hb-fleece span{background:#265541;color:#fff4d4;border-radius:5px;padding:3px 4px;width:100%;font-weight:600;font-size:13px}
+.hb-fleece b{font-size:13px;margin:auto;letter-spacing:-.025em}
+.hb-sale .hb-copy{filter:grayscale(.8);opacity:.72}
+.hb-copy span{background:#76432b}
+.hb-money{--hb-i:3}
+.hb-money>.ic{border-radius:50%;height:42px;width:42px;padding:8px}
+.hb-money strong{font:600 34px/1 var(--serif)}
+.hb-money small{font-size:13px}
+@keyframes hb-resolve{from{opacity:0;transform:translateY(12px)}to{transform:none}}
+.hb-quiz{border:1px dashed #a58a56;background:#fffbef88;border-radius:9px;padding:16px 18px;margin-top:20px}
+.hb-quiz h4{margin:0 0 5px}
+.hb-quiz>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.hb-quiz button{flex:0 1 auto;min-width:62px;border:1px solid #beb99b;background:#fffff655}
+.hb-quiz button.hb-wrong{background:#864130;color:#fff5d8}
+.hb-quiz p{font-size:14px}
+.hb-quiz p b:empty{display:none}
+.hb-clock{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hb-clock>div,.hb-ladder,.hb-aux{display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex:auto}
+.hb-clock span,.hb-ladder>div{flex:auto;text-align:center;padding:6px 5px;border-radius:5px;background:#e1dfbc;color:#476144;font-weight:600;font-size:13px}
+.hb-clock .hb-done{color:#fff6db;background:#2a5f4c}
+.hb-clock span:last-child{background:#f6cf82;color:#684a1d}
+.hb-clock span.hb-done:last-child{background:#83562a;color:#fff6d7}
+.hb-ladder{margin:10px 0 0 47px}
+.hb-ladder b{display:block}
+.hb-aux{gap:12px}
+.hb-bottom{margin-top:22px;padding-top:13px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;font-size:13px}
+.hb-bottom .hb-link{margin-left:auto;text-decoration:none;border-radius:6px;background:#245840;color:#fff5d6;padding:10px 13px;gap:10px}
+.hb-bottom .hb-link:hover{background:#173e31}
+@media(max-height:600px) and (min-width:781px){
+  .hb-nav{padding:8px 10px;max-height:calc(91dvh - 60px)}
+  .hb-nav h4{margin-block:8px}
+  .hb-nav button{padding-block:8px}
+}
+@media(max-width:780px){
+  .sheet.handbook-sheet{width:96vw;height:96dvh;max-height:96dvh}
+  .hb-book{display:block;background:none}
+  .hb-nav{position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px;gap:3px;background:#173f34}
+  .hb-nav h4{display:none}
+  .hb-nav button{margin:0;padding:6px 0;gap:3px;min-height:37px;justify-content:center;font-size:13px;text-align:center}
+  .hb-nav .ic{width:15px;height:15px}
+  .hb-paper{padding:17px 18px;background:none}
+  .handbook-sheet>header{padding:6px 10px 6px 18px}
+  .handbook-sheet>header h2{font-size:22px}
+}
+@media(max-width:590px){
+  .hb-nav button{font-size:12px;line-height:1.16;flex-direction:column;min-height:43px;padding:3px}
+  .hb-paper{padding:16px 13px}
+  .hb-paper .hb-lead{font-size:15px}
+  .hb-phases,.hb-dictionary,.hb-buildings{grid-template-columns:1fr;gap:12px}
+  .hb-phases>div{display:grid;grid-template-columns:89px 1fr;gap:7px;align-items:start}
+  .hb-phases .hb-badge{font-size:14px;gap:5px}
+  .hb-phases .ic{width:18px;height:18px}
+  .hb-phases p{margin:0}
+  .hb-controls button,.hb-quiz button{font-size:13px;padding:6px 7px}
+  .hb-controls button{flex:1 1 auto}
+  .hb-caption{padding:11px 12px}
+  .hb-row,.hb-note{gap:9px}
+  .hb-sequence,.hb-sale{gap:4px;padding:11px 7px}
+  .hb-sequence>div,.hb-sequence small{font-size:11.5px}
+  .hb-sequence img,.hb-sequence>div>.ic{width:47px;height:47px}
+  .hb-sequence>.ic{width:12px;height:12px}
+  .hb-sequence>div>.ic{padding:8px}
+  .hb-fleece{padding:2px}
+  .hb-fleece b,.hb-fleece span,.hb-money small{font-size:11px}
+  .hb-money>.ic{width:28px;height:28px;padding:4px}
+  .hb-money strong{font-size:24px}
+  .hb-ladder{margin-left:0}
+  .hb-ladder>div{font-size:12px}
+  .hb-quiz{padding:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  .hb-book *{animation:none!important}
+}

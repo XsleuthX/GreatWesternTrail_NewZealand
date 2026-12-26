@@ -48,7 +48,7 @@ const result=await build({entryPoints:['client.js'],bundle:true,write:false,form
     b.onResolve({filter:/^\.\/\.art\.json$/},()=>({path:'art',namespace:'illustrations'}));
     b.onLoad({filter:/.*/,namespace:'illustrations'},()=>({loader:'json',contents:JSON.stringify(art)}));
   }}],target:'es2021',minify:true,legalComments:'eof',charset:'utf8'});
-const styles=(await Promise.all(['style.css','tutorial.css','portraits.css'].map(n=>fs.readFile(n,'utf8')))).join('\n');
+const styles=(await Promise.all(['style.css','tutorial.css','portraits.css','handbook.css','motion.css','station.css','collection.css','markets.css','shipping.css'].map(n=>fs.readFile(n,'utf8')))).join('\n');
 const app=result.outputFiles[0].text.replaceAll(/<\/script/gi,'<\\/script');
 const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Great Western Trail · New Zealand</title><style>'+styles+'</style></head><body><div id="app"></div><div id="dialog"></div><div id="notice" role="status"></div><script>'+app+'</script></body></html>';
 const notices=await fs.readFile('THIRD_PARTY_NOTICES.txt','utf8');

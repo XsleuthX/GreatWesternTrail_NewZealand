@@ -78,34 +78,6 @@ export function handCard(k){
 }
 const rows=values=>`<div class="rows">${values.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>`;
 const block=(name,content)=>`<h3>${esc(name)}</h3>${content}`;
-const list=items=>items.map(x=>esc(x)).join(' · ')||'None';
-const faceName=x=>cards[x]?.name||x;
-export function station(s,seat){
- const p=s.players[seat];
- return `<div class="spread"><div>${block('Station',rows([
- ['Cash','£'+p.money],['Gold',p.gold+' / 5'],['Step limit',p.steps],['Hand limit',p.limit],
- ['Certificates',p.cert+' / '+p.certLimit],['Permanent certificates',p.permCert],['Permanent wool',p.permWool],
- ['Exchange tokens',p.exchange],['Pathfinder',p.pathfinder+' / 16'],['Discs left',p.discs.length],['Storehouses placed',p.houses+' / 10']
- ]))}${block('Auxiliary actions',rows(['Take £1','Draw and discard','Certificate · £2','Ship · £1','Pathfinder · £1'].map((name,i)=>[name,['Locked','Single','Double'][p.aux[i]]])))}</div>
- <div>${block('Workers',Object.entries(p.workers).map(([k,v])=>`<div class="worker">${photo(k)}<b>${k==='craftsman'?'Craftsmen':esc(k)+'s'}</b><span>${'● '.repeat(v)}${'○ '.repeat(5-v)}</span></div>`).join(''))}
- ${block('Deliveries',list(p.posts.map(id=>posts.find(x=>x.id===id)?.label||id)))}
- ${block('Harbours',list(p.harbourIds.map(id=>harbours[id]?.name||id)))}
- ${block('Harbourmasters',list(p.masters.map(id=>masters[id]?.join(' · ')||id)))}
- ${block('Committed objectives',list(p.objectives.map(id=>faceName(id)+' · '+cardDetail(id))))}
- </div></div>${block('Discard pile',list(p.discard.map(faceName)))}
- ${block('Private buildings',list(Object.values(s.buildings).filter(o=>o.owner===seat).map(o=>o.tile)))}
- ${block('Around the table',rows(s.players.map(o=>[o.name,`${titleOf(s,o.pos)} · £${o.money} · ${o.hand.length} cards`])))}`;
-}
-export function markets(s){
- const info=tile=>tile.name||tile.type+(tile.fee?' · £'+tile.fee+' fee · '+tile.vp+' VP':'');
- return block('Sheep market',`<div class="rack">${[...new Set(s.sheepMarket)].map(k=>`<div>${handCard(k)}<center>× ${s.sheepMarket.filter(t=>t===k).length}</center></div>`).join('')||'No sheep left'}</div>`)+
- block('Wellington foresight',rows([['A',s.foresightA.filter(Boolean).map(info).join(' or ')],['B',s.foresightB.filter(Boolean).map(info).join(' or ')]]))+
- block('Deck-building supply',rows(['Romney','Sheepdog','Ferry','Kotare'].map(k=>[faceName(k),s.supply[k]+' left'])))+
- block('Available workers',rows(Object.entries(s.jobs).map(([k,a])=>[k,a.map(i=>'£'+[8,7,7,6,5][i]).join(' · ')||'Sold out'])))+
- block('Objectives',rows(s.objectiveDisplay.map(k=>[faceName(k),cardDetail(k)])))+
- block('Bonus card supply',rows(s.bonusStacks.map((k,i)=>[faceName(k),[3,3,4,5][i]+' gold · '+(s.supply[k]??0)+' left'])))+
- block('Bonus tiles',rows(s.bonusMarket.map((row,i)=>[`${i===s.marker?'Filling · ':''}£${[7,6,8,5,8,7,6][i]}`,row.filter(Boolean).map(t=>t.name||t.label||t.type||t.id).join(' · ')||'—'])));
-}
 export function atlas(s){
  return block('Neutral buildings',Object.keys(s.buildings).filter(id=>neutral[tileOf(s,id)]).sort().map(id=>{
   const k=tileOf(s,id);
@@ -116,11 +88,3 @@ export function atlas(s){
  }).join(''))+block('Trading posts',rows(posts.map(x=>[x.label,(x.cost?'£'+x.cost:'Free')+' · '+x.vp+' VP'+(x.reward?' · '+x.reward:'')])))+
  block('Harbours',rows(Object.values(harbours).map(h=>[h.name+' · £'+h.cost,h.description+(s.harbourmasters[h.id]?' · '+masters[s.harbourmasters[h.id]].join(' · '):'')])));
 }
-export const guide=`<h3>Starting out</h3><p>Choose which white-corner ability to uncover when you place your first disc on Pathfinder. Each player starts at any neutral building. Try A for workers or F for sheep.</p>
-<h3>On the trail</h3><p>Move forward up to your step limit. Only buildings, hazards and Wellington count. Pick a route to see the fees before confirming. Hand fees go to the bank or a rival, up to the money you have.</p>
-<h3>At a stop</h3><p>Use each local action once in any order, or pass them all for a single auxiliary action. At someone else’s building or a hazard, only that single action is available. Finish the turn to draw back to your limit.</p>
-<h3>Collect a stronger flock</h3><p>Shepherds buy breeds, craftsmen build on empty plots, sailors reach new harbours and shearers sell wool. Your hand shows breeding and wool separately. A second copy of the same breed cannot add to the same sale.</p>
-<h3>Wellington</h3><p>Reveal different breeds, add certificates and take that amount in pounds. Choose a trading post and unlock a disc. Add a worker or hazard and a bonus tile. The last row of the bonus market triggers the final turns. Highest total points wins.</p>
-<h3>Sailing</h3><p>One step takes your ship to the next water space. Reserve one more step for a harbour upgrade. A storehouse at a large harbour opens a new destination. A medium harbour takes a disc and may offer a harbourmaster.</p>
-<h3>Controls</h3><p>Drag to pan, scroll or pinch to zoom. Hover over a route to trace it on the landscape. Select a highlighted site or use the action list. The target button resumes camera follow. Use the map for an overhead view, the ship to inspect the sea, and the menu to change motion or return to the title.</p>
-<h3>Learning the game</h3><p>Open Station to see your workers and upgrades. Markets shows Wellington’s next tiles. Guide lists the buildings and deliveries. The ? next to the market track suggests an action. Local games save after every choice.</p>`;

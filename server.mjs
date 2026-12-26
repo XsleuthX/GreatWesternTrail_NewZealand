@@ -82,7 +82,7 @@ export function createRoomServer({storage=process.env.ROOMS_DIR||defaultStorage,
   function snapshot(ws,room,move=null){
     const {seat,token}=sessions.get(ws);
     const {code,revision,count,names,state}=room;
-    send(ws,{type:'state',room:code,token,seat,revision,count,names,move,
+    send(ws,{type:'state',room:code,token,seat,revision,count,names,move,by:room.by??null,
       state:visibleState(state,seat),options:state?choices(state,seat):[],
       scores:state?.phase==='end'?state.players.map((_,i)=>score(state,i)):null});
   }
@@ -113,6 +113,7 @@ export function createRoomServer({storage=process.env.ROOMS_DIR||defaultStorage,
       const option=choices(current,session.seat).find(o=>o.id===data.id);
       if(!option)return error(ws,'That action is unavailable for your seat.');
       room.state=act(current,option.id,session.seat);
+      room.by=session.seat;
       room.revision++;
       save(room);
       return broadcast(room,option.path?{player:current.active,path:option.path,sea:!!option.sea}:null);
