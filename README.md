@@ -6,6 +6,10 @@ An unofficial 3D adaptation of the board game designed by Alexander Pfister. Rid
 
 ## Learn by playing
 
+Open **Hint** on a local turn or follow the tutorial. When **Test yourself** appears, predict a result and check the explanation and page reference. Answering changes nothing on the table. Compare the suggested move with another legal option before choosing. At a sale, **Discard** and **Keep** show the exact cards affected by collecting.
+
+In **Player handbook → Ways to win**, read the current worker prices, sheep and shipyard actions. Try planning a delivery backwards from an open post. See [Rules and strategy notes](RULES-AND-STRATEGY.md) for the checks against the rulebook, player discussions and remaining differences.
+
 Open **Player handbook** from the title or the book in the top bar. Eight illustrated chapters cover turn order, stop actions, sheep, sailing, Wellington, five ways to win, scoring and symbols. Switch between examples to replay them. Try the six quick checks without spending a turn.
 
 Choose **Learn to play · Tutorial**. The first five turns show how an early decision pays off later. Sell a matching pair to hire a sailor, open an overseas trading post, and spend wool income on the certificate that makes the delivery possible.
@@ -135,6 +139,6 @@ Run `node delivery-benchmark.mjs --spread --start 100 --seeds 48` for 960 games 
 
 ## Rules decisions
 
-The practice opponent is separate from the official Sarah solo variant. The two-player starting allowance of three steps is inferred. The scenario uses 18 Romney cards and 34 bonus tiles following the component list where setup counts differ. Exact hazard and bonus face frequencies are estimates. Exchange requests are serialized, with pauses during setup, discards and card resolution. Local play offers exchanges on the current player's turn. Scoring chooses the best combination of optional objectives while respecting commitments and shared resources.
+The practice opponent is separate from the official Sarah solo variant. The two-player starting allowance of three steps is inferred. The scenario uses 18 Romney cards and 34 bonus tiles following the component list where setup counts differ. Exact hazard and bonus face frequencies are estimates. Exchanges are serialized and pause during required discards and card resolution. Local play offers exchanges on the current player's turn. Scoring chooses the best combination of optional objectives while respecting commitments and shared resources.
 
 This independent project is unaffiliated with the game's publisher. See [third-party software notices](THIRD_PARTY_NOTICES.txt).

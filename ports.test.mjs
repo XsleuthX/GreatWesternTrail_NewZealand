@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {portChoices, initPorts, portScore, objectiveCards, harbours} from './ports.js';
+import {newGame, act, choices} from './engine.js';
 
 // Check the port rules without a canvas, networking or a particular shuffle.
 function table(){
@@ -238,6 +239,86 @@ test('p. 20: a forced delivery may use a dark disc on white or transfer a medium
   assert.deepEqual(p.harbourIds,['v']);
   assert.equal(score().harbours,2);
   assert.equal(score().posts,-3);
+});
+
+test('pp. 15, 20: a medium harbour can use a real transfer after its fee leaves too little for removal',()=>{
+  const {p,request,play,has,score}=table();
+  p.ship='b';
+  p.money=2;
+  p.discs=['cert1'];
+  p.harbourIds=['v','x','h'];
+  request('sail',1);
+  play('upgrade:b');
+  assert.ok(has('disc:from-h'));
+  assert.ok(has('disc:from-x'));
+  assert.equal(has('disc:from-v'),false);
+  assert.equal(has('disc:none'),false);
+  assert.equal(has('disc:cert1'),false);
+  play('disc:from-x');
+  assert.equal(p.money,0);
+  assert.deepEqual(p.discs,['cert1']);
+  assert.equal(p.permCert,0);
+  assert.deepEqual(p.harbourIds,['v','h','b']);
+  assert.deepEqual(p.discard,['Bonus1']);
+  assert.equal(score().harbours,2+3+1);
+});
+
+test('A transfer cannot bypass the harbour fee, an empty board, an affordable disc, or a stricter delivery cost',()=>{
+  const {p,request,play,has}=table();
+  p.ship='b';
+  p.discs=['cert1'];
+  p.harbourIds=['x'];
+  p.money=1;
+  request('sail',1);
+  assert.equal(has('upgrade:b'),false);
+  p.money=2;
+  p.discs=[];
+  assert.equal(has('upgrade:b'),false);
+  p.discs=['cert1'];
+  p.harbourIds=['v'];
+  assert.equal(has('upgrade:b'),false,'No transferable disc');
+  p.harbourIds=['x'];
+  p.money=6;
+  play('upgrade:b');
+  assert.ok(has('disc:cert1'));
+  assert.equal(has('disc:from-x'),false);
+  play('upgrade:back','port:skip');
+  request('deliver',9);
+  assert.equal(has('post:sheep9'),false,'A £3 transport cost cannot force a transfer when removal alone costs £4');
+  assert.ok(has('post:sheep6'));
+});
+
+test('p. 15: a vacated harbour stays upgraded through both approaches after saving and resuming',()=>{
+  for(const destination of ['delivery','harbour']){
+    let s=newGame({names:['Mara','Ari'],seed:17});
+    s.phase='action';
+    s.pending=[{type:'sail',n:1}];
+    const p=s.players[0];
+    delete p.vacatedHarbours; // Saved before upgrade history was introduced.
+    Object.assign(p,{ship:'h',money:4,discs:['aux0','cert1']});
+    p.workers.sailor=2;
+    for(const id of ['upgrade:h','disc:aux0','port:skip'])s=act(s,id);
+    if(destination==='delivery'){
+      s.pending=[{type:'deliver',n:3}];
+      s=act(s,'post:sheep3');
+    }else{
+      Object.assign(s.players[0],{ship:'b',money:2});
+      s.pending=[{type:'sail',n:1}];
+      s=act(s,'upgrade:b');
+    }
+    s=act(JSON.parse(JSON.stringify(s)),'disc:from-h');
+    s=JSON.parse(JSON.stringify(s));
+    assert.equal(s.players[0].harbourIds.includes('h'),false);
+    assert.ok(s.harbourmasters.h,'The original harbourmaster was forfeited');
+    s.pending=[{type:'sail',n:1}];
+    s.players[0].money=12;
+    for(const approach of ['h','m']){
+      s.players[0].ship=approach;
+      const ids=choices(s).map(o=>o.id);
+      assert.ok(ids.some(id=>id.startsWith('sail:')));
+      assert.ok(!ids.includes('upgrade:'+approach));
+    }
+  }
 });
 
 test('Annex H requires a sheep, while E offers the spare shearer draw',()=>{

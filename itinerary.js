@@ -1,6 +1,6 @@
 import {routes,activeFace,cards,jobPrices} from './engine.js';
 import {distances} from './rival-policy.js';
-import {records} from './ports.js';
+import {posts,records} from './ports.js';
 
 // Favour display cards supported by visible progress, or by stops our route
 // already seeks. An unplayed objective can score without risking a penalty.
@@ -28,6 +28,16 @@ export function objectivePlan(s,p,options){
 export function nextPort(p){
  if(p.houses>=10)return;
  return ['a','c','y'].find(port=>!p.harbourIds.includes(port));
+}
+
+// Compare the flock in hand with the destination, before any unknown draws.
+export function portFit(p,q){
+ const base=[...new Set(p.hand)].reduce((n,id)=>n+(cards[id]?.breed||0),p.permCert);
+ const need=q.n-base;
+ const total=base+p.cert;
+ if(need>p.cert)return 'Even with saved certificates, this hand reaches £'+total+', £'+(q.n-total)+' short of '+q.label+'. Look for a new breed before Wellington.';
+ if(need>0)return 'This hand reaches '+q.label+' with '+need+' saved certificate'+(need===1?'':'s')+'. Keep them for this delivery.';
+ return 'This hand reaches £'+base+' without spending certificates. That covers '+q.label+'. Check again after your next draw.';
 }
 
 export function auxiliarySize(s,p,site){
@@ -92,11 +102,9 @@ export function itinerary(s,p,options,sale){
  if(!result)return;
  const {option,trail}=result,site=option.target,b=s.buildings[site];
  const face=activeFace(s,b?.tile),cash=p.money-(option.cost||0);
- const advise=(title,body,why)=>({option,title,body,why,trail,
-   closing:s.marker===6&&!!s.bonusMarket[6][2]});
+ const advise=(title,body,why)=>({option,title,body,why,trail});
  const horizon='This route uses the current tiles and fees. Check again after each refill.';
- const portWhy=early?'A and C open sheep posts at 5 and 7. Pair storehouses 9 and 10 for a permanent certificate.':
-   'Harbour Y opens a sheep post at 13 worth 8 VP. Transport costs £4.';
+ const portWhy=port&&portFit(p,posts.find(q=>q.id==='sea-'+port));
  const office=p.pathfinder===16?'At the end of Pathfinder each extra step earns £1.':
    'Pathfinder awards points at milestones and can increase your movement on future trips.';
  switch(face){
@@ -110,7 +118,7 @@ export function itinerary(s,p,options,sale){
        'The shortest route takes '+steps+' sailing steps including the upgrade.';
      return advise('Use both sails at the shipyard','Aim for harbour '+target+'. '+plan,portWhy);
    }
-   return advise('Stop at the shipyard','G offers two sails. If your flock falls short, check the auxiliary options before committing.',horizon);
+   return advise('Stop at the shipyard',face==='G2'?'Use your whole crew for each of the two sails.':'G offers two sails. If your flock falls short, check the auxiliary options before committing.',horizon);
  case 'A':
    return advise('Build a market crew',canHire?'A second shepherd earns an exchange token and opens cheaper offers at the sheep market.':'Check worker prices here. Trading a matching pair of sheep gives you £2.', 'A new breed can raise future sales. Keep a spare exchange for a weak hand.');
  case 'F':

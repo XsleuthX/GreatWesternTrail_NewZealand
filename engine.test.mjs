@@ -166,23 +166,78 @@ test('An exchange by another seat pauses and then restores the pending action',(
   assert.deepEqual(choices(restored),before)
 })
 
-test('Wellington resolves in order and blocks objective play until after foresight',()=>{
+test('p. 17 · Play cards before Wellington and after all four steps, never between them',()=>{
   const s=site('H')
   s.phase='move'
   s.players[0].hand=['English Leicester','English Leicester','Merino','Objective1']
   let at=act(s,'move:H-Wellington')
   assert.equal(at.pending[0].type,'income')
+  assert.ok(has(at,'play:Objective1'))
+  assert.deepEqual(step(at,'play:Objective1','back'),at)
+  at=act(at,'reveal:breed')
+  assert.equal(at.pending[0].type,'deliver')
   assert.equal(has(at,'play:Objective1'),false)
-  at=step(at,'reveal:breed','post:sheep3','disc:aux1')
+  at=act(at,'post:sheep3')
+  assert.equal(at.pending[0].type,'postDisc')
+  assert.equal(has(at,'play:Objective1'),false)
+  at=act(at,'disc:aux1')
   assert.equal(at.pending[0].type,'foresightA')
   assert.equal(has(at,'play:Objective1'),false)
-  at=step(at,'foresightA:0','foresightB:0')
+  at=act(at,'foresightA:0')
+  assert.equal(at.pending[0].type,'foresightB')
+  assert.equal(has(at,'play:Objective1'),false)
+  at=act(at,'foresightB:0')
   assert.equal(at.pending.length,0)
   assert.equal(at.players[0].pos,'start')
   assert.equal(at.players[0].trips,1)
   assert.deepEqual(at.players[0].hand,['English Leicester','Objective1'])
   assert.equal(has(at,'play:Objective1'),true)
   assert.equal(at.marker,2)
+})
+
+test('A pre-sale card resolves and redraws before Wellington recalculates the flock',()=>{
+  const s=site('H')
+  s.phase='move'
+  Object.assign(s.players[0],{hand:['Merino','Sheepdog','Objective8'],deck:['Dorset Horn']})
+  s.players[1].hand=['Sheepdog']
+  const arrived=act(s,'move:H-Wellington')
+  assert.equal(choices(arrived,1).some(o=>o.id.startsWith('play:')),false)
+  assert.throws(()=>act(arrived,'play:Sheepdog',1))
+  const interrupted=act(arrived,'token:1',1)
+  assert.throws(()=>act(interrupted,'play:Sheepdog',0))
+  const resumed=act(interrupted,'discard:Sheepdog',1)
+  assert.deepEqual(choices(resumed),choices(arrived))
+  const card=act(resumed,'play:Sheepdog')
+  assert.deepEqual(card.pending.slice(1),arrived.pending)
+  assert.throws(()=>act(card,'reveal:breed'))
+  const ready=act(card,'card:cert')
+  assert.deepEqual(ready.pending,arrived.pending)
+  assert.deepEqual(ready.players[0].hand,['Merino','Objective8','Dorset Horn'])
+  assert.equal(ready.players[0].cert,1)
+  const sailing=step(ready,'play:Objective8','objective:effect')
+  assert.equal(sailing.pending[0].type,'sail')
+  const restored=act(sailing,'port:skip')
+  assert.deepEqual(restored.pending,arrived.pending)
+  assert.deepEqual(restored.players[0].objectives,['Objective8'])
+  const sold=step(restored,'certs:1','reveal:breed')
+  assert.equal(sold.pending[0].n,6)
+  assert.ok(has(sold,'post:sheep6'))
+})
+
+test('Changing certificates or the reveal closes the pre-sale window even on reverting or resuming',()=>{
+  const s=site('H')
+  s.phase='move'
+  Object.assign(s.players[0],{hand:['Merino','Ferry','Objective1'],cert:1,gold:5})
+  const arrived=act(s,'move:H-Wellington')
+  const toggle='reveal:toggle:Merino'
+  for(const ids of [['certs:1'],['certs:1','certs:0'],[toggle],[toggle,toggle]]){
+    const changed=JSON.parse(JSON.stringify(step(arrived,...ids)))
+    assert.equal(choices(changed).some(o=>o.id.startsWith('play:')),false)
+    assert.throws(()=>act(changed,'play:Ferry'))
+    assert.throws(()=>act(changed,'play:Objective1'))
+    assert.ok(has(changed,'gold:'+changed.bonusStacks[0]))
+    assert.ok(has(changed,'reveal:breed'))
+  }
 })
 
 test('A hire can use any affordable row. An immediate worker benefit may be declined.',()=>{

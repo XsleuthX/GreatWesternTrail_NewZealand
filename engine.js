@@ -41,6 +41,9 @@ const stepTarget = n => n===3 ? 4 : 6
 // A lone rider plays for a score on the two-player markets. Turn order
 // always uses the actual number of players, with no dummy opponent.
 export const marketSize = s => Math.max(2,s.players.length)
+// Bought tiles leave holes in finished rows. They never extend the game.
+export const spacesLeft = s => s.bonusMarket.slice(s.marker).reduce((n,row)=>
+  n+row.slice(-marketSize(s)).filter(tile=>!tile).length,0)
 const sheepTarget = n => [0,0,9,11,14][n]
 export const bonusPrices = [7,6,8,5,8,7,6]
 export const jobPrices = [8,7,7,6,5]
@@ -181,7 +184,12 @@ export function newGame({names=['Player 1','Player 2'],seed=Date.now(),shuffle:r
   for (let count=0;count<10+size;) {
     const tile=s.bagA.pop()
     if (placeA(s,tile)) count++
-    else s.bagA.unshift(tile)
+    else {
+      // A full section at setup returns the tile to the random draw (p. 4).
+      // During Wellington overflow tiles instead leave the game (p. 10).
+      s.bagA.push(tile)
+      shuffle(s,s.bagA)
+    }
   }
   for (let i=0;i<2*size-1;i++) placeB(s,s.bagB.pop())
   s.foresightA=[s.bagA.pop(),s.bagA.pop()]
@@ -369,7 +377,7 @@ function effectChoices(s,p,e,c) {
   }
 }
 function tokens(s,p,c) {
-  if (!p.exchange || s.phase==='end' || s.phase==='first' || ['discard','playCard','playObjective'].includes(s.pending[0]?.type)) return []
+  if (!p.exchange || s.phase==='end' || ['discard','playCard','playObjective'].includes(s.pending[0]?.type)) return []
   // The reveal itself resolves atomically. A player may still exchange before
   // committing to it. Nested exchanges cannot pre-empt the required discards.
   const opts=[]
@@ -402,11 +410,13 @@ function menu(s,index) {
     } else {
       result.push(...pending.map(o=>({...o,consume:true})))
     }
-    // Spending gold is independent of playing a card. A purchase can occur
-    // during A or B, including between Wellington decisions, but not while a
-    // different player is discarding for an out-of-turn exchange.
-    if (index===s.active && s.phase!=='first' && e.type!=='discard')
-      result.push(...freeChoices(s,p,c).filter(o=>o.id.startsWith('gold:')))
+    if (index===s.active && s.phase!=='first' && e.type!=='discard') {
+      // The four Wellington steps are one action (p. 17). A card can go
+      // ahead of an untouched income prompt, leaving it queued underneath.
+      // An explicit zero certificates or empty selection still counts as begun.
+      const beforeSale=e.type==='income' && e.selected===undefined && e.certs===undefined
+      result.push(...freeChoices(s,p,c).filter(o=>beforeSale || o.id.startsWith('gold:')))
+    }
   } else {
     if (s.phase==='move') result.push(...routeChoices(s,p,p.steps))
     else if (!s.closed) result.push(...localChoices(s,p,c))

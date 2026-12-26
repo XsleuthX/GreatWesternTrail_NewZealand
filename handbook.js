@@ -1,7 +1,8 @@
 import {esc, icon, photo, neutral, tileOf} from './ui.js'
-import {cards} from './engine.js'
+import {cards, jobPrices, spacesLeft} from './engine.js'
+import {workerTypes} from './actions.js'
 
-// All examples are illustrations. None send moves to a table or read hidden cards.
+// Examples and public market comparisons never send moves or inspect hidden cards.
 const contents = {
   turn: ['path','A turn'],
   stops: ['home','Buildings'],
@@ -91,7 +92,7 @@ function sale(mode) {
   const hand=herd.map((key,i)=>`<div class="hb-fleece${i===2?' hb-copy':''}" style="--hb-i:${i}">
     ${photo(key)}<b>${key}</b><span>${i===2?'Duplicate':cards[key][value]+' '+value}</span></div>`).join('')
   return `<div class="hb-sale">${hand}<div class="hb-money">${icon('goldcoin')}<strong>£${income}</strong><small>${certificate?'With 1 certificate':'Income'}</small></div></div>`+
-    (wool?caption('3 wool + 2 wool = £5','Two shearers can sell one of each at the shearing shed. You can now make a wool delivery.'):
+    (wool?caption('3 wool + 2 wool = £5','Two shearers sell one of each. Keep £5 or pay £2 transport to an unused Local wool 5 for 2 VP. Check the disc cost too.'):
      certificate?caption('2 + 2 + 1 certificate = £5','You now qualify for Foreign sheep 5 if you opened large harbour A. This delivery earns 1 gold.'):
      caption('2 breed + 2 breed = £4','Sell one Merino and one English Leicester. The second Merino stays in hand. You can reach a sheep post numbered 4 or lower.'))
 }
@@ -134,8 +135,8 @@ function turn(s,p){
     tip('<b>First turn only.</b> Keep four cards. Release a white-corner disc onto Pathfinder 0 to uncover an ability. Start at any neutral building and go straight to its actions.')+
     note('home','How many actions?', 'There is no fixed total. At the hiring hall you may sell a pair and use both hire actions if you can afford them. You may also end early. '+link('stops','Compare stops'))+
     note('exchange','At a hazard or a rival’s building','You can take one single auxiliary action. Wellington has its own four steps. '+link('wellington','See delivery'))+
-    more('Extra actions and exceptions',note('card','Between choices','Play action or objective cards and spend gold when offered. These choices do not use a building action. An action card draws a replacement once resolved.')+
-      note('next','An extra ride','Some private buildings let you ride again. Use any other actions you want first. Riding ends the visit and opens the actions at your new stop.')+
+    more('Extra actions and exceptions',note('card','When to play cards','On your turn, play action and objective cards before moving or just before or after a phase B action. All four Wellington steps count as one action. Finish playing cards before refill. Each action card draws a replacement even if you skip its effect.')+
+      note('next','An extra ride','Use your other actions here first. If you ride, move at least one step and stay within the printed limit. Take phase B again at your new stop. <b>No refill between stops.</b>')+
       note('goldcoin','Running short','Pay a rival’s fee to its owner and a hazard fee to the bank, in travel order. You pay only what you have.'))+
     quiz('You ride past C and D to stop at E. Where can you take local actions?',['At all three','At E only'],1,'Only the stopping place offers actions. All three count as steps.')
 }
@@ -158,8 +159,9 @@ function flock(){
     demo('sale',['Sell sheep','Shear wool'])+
     note('people','Shepherds buy, shearers sell','At the sheep market, assign shepherds to purchases. A Corriedale costs £5 with one shepherd or £2 with two. At the shearing shed each shearer can shear a different breed or draw and discard a card.')+
     note('card','Build the deck you want to draw','New cards usually join your discard pile. When the deck runs out, shuffle the discard pile to draw again. Sold sheep can come back. A sheep’s printed VP counts no matter which pile it is in.')+
-    note('exchange','A hand full of duplicates?','Spend a token to draw one or two cards, then discard that many. Spend two tokens to remove one Shropshire from your hand for good and gain 1 gold.')+
-    tip('At wool value 5 or above you may deliver to an eligible wool post after collecting income. You may also skip the delivery and keep all the cash.')+
+    note('exchange','A hand full of duplicates?','Spend one token. Choose to draw one or two cards, then discard that many. Alternatively, spend two tokens to remove a Shropshire from your hand for good and gain 1 gold.')+
+    note('eye','Exchange before the reveal','The rules allow exchanges even off turn. Local games offer them on your turn. Online tables also allow exchanges during other turns. Finish pending card choices and discards first. Collecting income fixes the sale value. <small>Rulebook pp. 18, 20</small>')+
+    tip('At wool value 5 or above, collect your income first. Delivery is optional. Skip it to save the fee and disc. The sheep you revealed still go to your discard pile.')+
     quiz('Two Merinos and one Southdown, no certificates. What is your Wellington income?', ['£4','£6','£7'],0,'Count one Merino (2) and one Southdown (2). The extra Merino stays in hand.')
 }
 function sea(){
@@ -174,20 +176,59 @@ function sea(){
 function wellington(){
   return title('From flock to trading post','Every visit follows four steps. Compare the same flock with and without the temporary certificate from the tutorial.')+
     demo('delivery',['Keep certificate','Spend 1 certificate'],1)+
-    note('goldcoin','1 · Collect sheep income','Reveal different breeds. Add permanent certificates and any temporary ones you spend. Collect this total in pounds and discard the revealed sheep.')+
-    note('certificate','2 · Deliver and release a disc','Choose an eligible sheep post at or below the sale total. Check transport and the cost of the station disc you release. Placing the disc uncovers its benefit.')+
+    tip('<b>One action, four steps.</b> Play action or objective cards before step 1 or after step 4, before refill. Want a Sheepdog’s certificate for this sale? Play it before choosing sheep or certificates. <small>Rulebook p. 17 · Appendix p. 4</small>')+
+    note('goldcoin','1 · Collect sheep income','Reveal up to one sheep of each breed. Add permanent certificates and any temporary ones you spend. Collect this total in pounds. Discard only the sheep you revealed and keep the rest.')+
+    note('certificate','2 · Deliver and release a disc','Sheep delivery is required. Choose an open sheep post at or below the sale total. Check both transport and the cost of releasing your station disc. The disc uncovers a benefit.')+
     note('people','3 · Pick a foresight A tile','Add a worker to the market or a hazard to the trail. This changes the choices available to everyone.')+
-    note('star','4 · Pick a foresight B tile','Fill the next bonus market space, then return to the trailhead. Placing the tile gives no immediate reward. A completed row lets players buy its bonuses later.')+
-    more('Disc colours and repeat deliveries',note('certificate','White or dark corners','White spaces normally need a white disc. Dark spaces allow either kind. Once your white discs are gone, dark discs can also fill white spaces.')+
+    note('star','4 · Pick a foresight B tile','Fill the next bonus market space, then return to the trailhead. Players can buy bonuses from completed rows. Filling the final space earns the 5 VP token.')+
+    more('Disc corners and repeat deliveries',note('certificate','Match the corners on the spaces','A disc from a white-corner station space fits any post or medium harbour. A dark-corner source normally needs a dark destination. Once all white-corner sources are empty, a dark source can fill a white destination too.')+
+    note('boat','No disc you can release?','For a required placement, if your station is empty or you cannot pay to release a disc, move one of your discs from a medium harbour instead. You give up its harbour points and cannot upgrade it again. If you have none there, place no disc. <small>Rulebook pp. 15, 20</small>')+
     note('bag','Each post usually takes one disc per player','Local sheep 0 and 21 and local wool 13 allow repeats. Sheep 0 gives £6 but costs 8 VP each time. Using both local sheep 1 and 3 costs 3 VP for the pair.'))+
     quiz('Your flock sells for £5 and you already had £10. Can you deliver to sheep 12?', ['Yes','No'],1,'The sale value limits your destination. Cash pays transport and upgrades.')
 }
-function routesToWin(){
-  return title('Choose a way to win','Every player can pursue any of these plans. Pick a starting strength, then add a second source of points that uses the same workers or cards.')+
+function readTable(s){
+  const jobs=s?.jobs??{shepherd:[0,1,2],craftsman:[0],sailor:[0,1,2,3],shearer:[0,1]}
+  const hires=workerTypes.map(key=>{
+    const rows=jobs[key],price=rows.length?'£'+Math.min(...rows.map(i=>jobPrices[i])):'Sold out'
+    return `<div>${photo(key)}<span>${key}</span><b>${price}</b></div>`
+  }).join('')
+  const breeds=[...new Set(s?.sheepMarket??['Suffolk','Lincoln'])]
+  const leading=value=>breeds.reduce((best,id)=>!best||cards[id][value]>cards[best][value]?id:best,null)
+  const picks=[...new Set([leading('breed'),leading('wool')])].filter(Boolean)
+  const flock=picks.map(id=>{
+    const {name,breed,wool,vp}=cards[id]
+    return `<div>${photo(id)}<span><b>${esc(name)} · ${vp} VP</b>${breed} breed · ${wool} wool</span></div>`
+  }).join('')
+  const pivot=!picks.length?'No sheep for sale. Check for a Romney reward or use a shepherd to reveal more sheep if the stack has cards.':
+    breeds.includes('Suffolk')?'Two shepherds let you buy Suffolk for £10. Short on cash? Two shearers can earn £5 from Merino and English Leicester instead.':
+    breeds.includes('Ryeland')?'No Suffolk? A Ryeland alone reaches wool 5 with one shearer. Buy it for £9 with one shepherd or £3 with three.':
+    'No Suffolk? Choose a new breed for Wellington, or use two shearers to earn £5 from Merino and English Leicester.'
+  const five=s?.privateSet?.includes('5b')?'5b':'5a'
+  const yard=s?.flipped?'G2':'G'
+  const combo=five==='5b'?'Use those sails to place storehouses. At your own 5b, collect £1 per storehouse you placed, then ride up to two steps.':
+    'Need another voyage? At your own 5a, sail with your crew, then ride up to two steps.'
+  // Only unfilled rows count. Earlier gaps are investments already taken.
+  const gaps=s?spacesLeft(s):null
+  const pace=!s?'Watch the last bonus row':!gaps?'The bonus market is full':
+    gaps===1?'One more Wellington visit claims 5 VP':gaps+' bonus spaces left across the table'
+  const advice=gaps===0?'The 5 VP token is claimed. Count points already earned, including sheep still in the discard pile.':
+    'Each visit to Wellington fills one space. Before racing for the 5 VP token, check your delivery. A forced sheep 0 costs 8 VP.'
+  return `<section class="hb-table"><h4>Read this table · ${s?'Current markets':'Example markets'}</h4>
+    <div class="hb-hires">${hires}</div>
+    <p>Lowest base price for each job. The hiring hall’s second hire costs £3 extra.</p>
+    ${flock?`<div class="hb-picks">${flock}</div><p>Market leaders for breeding and wool. ${pivot}</p>`:`<p>${pivot}</p>`}
+    <div class="hb-combo"><div>${photo(yard)}${photo(five)}</div>
+      <div><strong>Shipyard ${s?.flipped?'II':'I'} + building ${five}</strong>
+      <p>${s?.flipped?'The shipyard offers two crew sails.':'The shipyard offers a crew sail and a separate one-step sail.'} ${combo} You act again without refilling.</p></div></div>
+    ${note('star',pace,advice)}</section>`
+}
+function routesToWin(s){
+  return title('Choose a way to win','Pick a starting strength. Add a second way to score that uses the same workers or cards. Reconsider when a rival buys the sheep or hires the worker you wanted.')+
     demo('strategy',strategies.map(x=>x[0]))+
-    note('eye','Read the market','Look at worker prices, breeds on offer and the four objective cards before choosing a route. A cheap hire or a matching objective can make a different plan worthwhile.')+
-    note('star','Know when to stop building','Watch the last bonus row. If a new card will stay in your discard pile, count its printed VP. Compare that with clearing a hazard or racing to claim the 5 VP market token.')+
-    tip('At the job market, every worker of one type has the same skill. Check lower-priced rows first. Your fifth worker of a type is worth 4 VP if all five remain at your station.')
+    readTable(s)+
+    more('Strategy ideas from BoardGameGeek players',
+      `<p>Players debate <a href="https://boardgamegeek.com/thread/3349235/very-heavily-skewed-towards-sheep-cards-and-sheari" target="_blank" rel="noopener noreferrer">sheep, shearing and sailing</a>. Before opening a foreign post, check how often your flock could actually reach it.</p>
+      <p>In a <a href="https://boardgamegeek.com/thread/3497781/2p-variant-speed-and-interactivity" target="_blank" rel="noopener noreferrer">discussion of two-player pace</a>, some players report taking just two or three stops per lap. Try skipping one stop when your next delivery is ready.</p>`)
 }
 function scoring(s){
   const mark=s?.marker??0

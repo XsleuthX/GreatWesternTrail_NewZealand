@@ -51,7 +51,7 @@ function auxOptions(s,p,e,c) {
       const cost=n*[0,0,2,1,1][i]
       if (p.money<cost || type==='cert' && p.cert>=p.certLimit) continue
       if (type==='cycle' && p.deck.length+p.discard.length<n) continue
-      const label=['Gain £'+n,'Draw and discard '+n,'Gain '+count(n,'certificate'),'Sail '+count(n,'step'),'Advance '+n+' on Pathfinder'][i]
+      const label=['Gain £'+n,'Draw and discard '+n,'Gain '+count(Math.min(n,p.certLimit-p.cert),'certificate'),'Sail '+count(n,'step'),'Advance '+n+' on Pathfinder'][i]
       list.push({id:'aux:'+type+':'+n,label,cost,detail:(n===1?'Single':'Double')+(cost?' · Pay £'+cost:''),
         run:()=>{
           p.money-=cost
@@ -112,7 +112,13 @@ export function localChoices(s,p,c) {
       case 'H': wool(1);invest();hazard(5);break
       case 'H2': aux(2,'choice');objective('choice');hazard(5);break
       case '1a': cash(2*pasture);aux(1);break
-      case '1b': if(pasture) add('cert','Gain up to '+count(pasture,'certificate'),'One per pasture building',()=>c.cert(pasture));aux(1);break
+      case '1b': {
+        const max=Math.min(pasture,p.certLimit-p.cert)
+        for(let n=max;n>=1;n--)
+          add(n===max?'cert':'cert'+n,'Gain '+count(n,'certificate'),'One per pasture building, up to your limit',()=>c.cert(n),'cert')
+        aux(1)
+        break
+      }
       case '2a': aux(2);move(1);break
       case '2b': aux(1);move(2);break
       case '3a': wool(2);invest();break

@@ -1,5 +1,5 @@
 import {cards,activeFace,newGame,choices} from './engine.js';
-import {posts} from './ports.js';
+import {posts,harbours} from './ports.js';
 import {hintFor} from './practice.js';
 import {opening,tutorialSeed} from './lesson.js';
 import {practiceProgress} from './strategy.js';
@@ -18,12 +18,12 @@ export const topics={
   wool:['Sell wool','The smaller side number on a sheep is wool. Each shearer can shear one different breed. The sheep you use leave your hand, so think about your next delivery.'],
   market:['Improve the flock','New sheep normally go into the discard pile. When you need a card and the draw stack is empty, the discard pile becomes your new deck.'],
   sea:['Open a harbour','Count each water space you enter. Budget one additional sailing step to upgrade a harbour. Large harbours unlock foreign trading posts. Medium ones can offer a harbourmaster.'],
-  path:['Explore with Pathfinder','Your Pathfinder disc opens plots, adds gold at 3 and 8 and improves movement at 6 in this two-player game. At 11 you can choose an extra step or protection from fees.'],
+ path:['Explore with Pathfinder','Your disc opens plots, adds gold at 3 and 8 and improves movement at 4 with three riders or 6 otherwise. At 11 choose an extra step or protection from fees.'],
   cards:['Manage the hand','Play action cards between actions for a benefit and a replacement card. Spend an exchange token to draw and discard up to two cards. Keeping several breeds helps at Wellington.'],
   goal:['Plan an objective','Taking an objective adds it to your deck. Playing it gives its effect and commits you to its task. An unfinished commitment costs points. Optional goals can still score at the end.'],
   sale:['Earn income','At Wellington each different breed can count once. Add its breeding value, then add permanent certificates and any temporary ones you choose to spend. The total is your income in pounds.'],
   delivery:['Make a delivery','Your income also sets the highest post value you can reach. The post number is a requirement. You pay only its transport fee and any cost to release a disc.'],
-  clock:['Watch the market','Choose one tile from each pair in Wellington. The second pair advances the bonus market. B, C, G and H change halfway through. The last row ends the game after the other player’s final turn.'],
+ clock:['Watch the market','Choose one tile from each pair in Wellington. The second pair advances the bonus market. B, C, G and H flip after row four. Filling row seven gives everyone else one final turn.'],
   bonus:['Choose a bonus','Gold buys bonus cards. Pounds buy bonus tiles from completed rows. Gold is capped at five, so check the available cards before you collect more.']
 };
 const short=(n,s)=>n+' '+s+(n===1?'':'s');
@@ -83,7 +83,7 @@ const siteTips={
  A:'Add a worker to improve actions for the rest of the game.',
  B:'Advance on Pathfinder. That track unlocks new building plots and extra movement.',
  C:'Check the completed rows in Markets for a bonus tile you can afford.',
- D:'Build a stop on a fork you expect to use again. It can earn fees from Rowan.',
+ D:'Build a stop on a fork you expect to use again. A hand symbol can earn fees from other players.',
  E:'Turn a high wool value into cash before the sheep market.',
  F:'Look for a breed missing from your flock. New cards enter circulation after a reshuffle.',
  G:'Use your sailors to reach a harbour and leave a step to upgrade it.',
@@ -104,8 +104,8 @@ function choose(s,options,lesson,base){
   if(base.id==='back'&&options.some(o=>o.id==='skip'))return options.find(o=>o.id==='skip');
   return base;
 }
-function advice(s,o){
- const p=s.players[0],e=s.pending[0], [t,k]=o.id.split(':');
+export function advice(s,o){
+ const p=s.players[s.actor??s.active],e=s.pending[0], [t,k]=o.id.split(':');
  const end=s.finalBy!==null;
  const where=s.buildings[o.target];
  const topic=topicFor(s,o);
@@ -113,24 +113,29 @@ function advice(s,o){
  if(t==='move'){
    const label=where?.owner>=0?'Building '+where.tile:o.label;
    const cost=o.cost?'£'+o.cost+' in fees':'no fees';
-   const purpose=o.target==='Wellington'?'Prepare a sale using different breeds.':where?.owner===-1?siteTips[activeFace(s,where.tile)]||siteTips[where.tile]:where?.owner===0?'Your own building gives access to its local actions.':'You can take one auxiliary action here.';
+   const purpose=o.target==='Wellington'?'Prepare a sale using different breeds.':where?.owner===-1?siteTips[activeFace(s,where.tile)]||siteTips[where.tile]:where?.owner===p.id?'Your own building gives access to its local actions.':'You can take one auxiliary action here.';
    return skill('Ride to '+label,short(o.steps,'step')+' and '+cost+'. '+purpose,
     'This path counts '+o.stops.map(id=>s.buildings[id]?.tile||id).join(' → ')+'. '+topics.route[1]);
  }
  if(t==='start')return skill('Choose a first stop','Start on any neutral building and use its actions. The first turn skips the ride.','Try A to hire workers, D to build or F to buy sheep. Later you will follow the trail arrows and pay any fees along the way.');
  if(t==='disc'){
+   if(k.startsWith('from-')){
+     const old=harbours[k.slice(5)];
+     return skill('Move a harbour disc','Moving this disc gives up '+old.vp+' VP at '+old.name+'.',
+       'A transfer leaves your station unchanged. The harbour you leave cannot be upgraded again.');
+   }
+   if(k==='none')return skill('Finish without a disc','You cannot supply a disc. The sale income stays, but this post gives no reward or points.',
+     'Check your remaining discs and their release costs when planning a delivery.');
    const title=e?.type==='firstDisc'?'Choose a starting ability':e?.type==='postDisc'?'Complete the delivery':'Upgrade a harbour';
    return skill(title,'Release a disc to unlock its benefit. '+(k.startsWith('hand')?'A larger hand can hold more breeds.':k.startsWith('cert')?'A permanent certificate adds to every flock sale.':k.startsWith('aux')?'This improves your auxiliary actions.':'Check the cost and benefit below.'),topics.disc[1]);
  }
  if(t==='endTurn')return skill(end?'Finish your final turn':'Refill your hand',end?'There is no final refill. Check your remaining objectives before you finish.':
-  p.hand.length<p.limit?'Draw '+short(p.limit-p.hand.length,'card')+' to reach your hand limit of '+p.limit+'. Then Rowan plays.':'Your hand is already full. End the turn to let Rowan play.',
+  p.hand.length<p.limit?'Draw '+short(p.limit-p.hand.length,'card')+' to reach your hand limit of '+p.limit+'.':'Your hand is already full. End the turn to continue.',
   'Phase C fills empty spaces in your hand. You keep the cards you didn’t play. When the draw stack runs out, the next draw shuffles your discards.');
- if(t==='reveal'){
-   const wool=k==='wool',value=wool?'wool':'breed';
-   const eligible=[...new Set(p.hand.filter(id=>cards[id].breed>0))].sort((a,b)=>cards[b][value]-cards[a][value]);
-   const selected=(e.selected||eligible).filter(id=>eligible.includes(id)).slice(0,wool?e.n:p.hand.length);
+ if(o.sale){
+   const {wool,selected,permanent,used}=o.sale,value=wool?'wool':'breed';
    const pts=selected.map(id=>cards[id][value]);
-   const bonus=wool?p.permWool:p.permCert+Math.min(e.certs||0,p.cert);
+   const bonus=permanent+used;
    const total=pts.reduce((a,b)=>a+b,0)+bonus;
    return skill(wool?'Collect wool income':'Calculate your sale',(pts.join(' + ')||'0')+(bonus?' + '+bonus+(wool?' permanent wool':' in certificates'):'')+' = £'+total+'. '+(wool?'Wool posts start at 5.':'This also unlocks posts up to '+total+'.'),
      (selected.map(id=>cards[id].name+' '+cards[id][value]).join(', ')||'No sheep selected')+'. '+topics[topic][1]);
@@ -142,13 +147,19 @@ function advice(s,o){
  }
  if(t==='foresightA')return skill('Change the shared board','Choose a worker or hazard for everyone. Workers expand the job market. Hazards add stops and fees.');
  if(t==='foresightB')return skill('Advance the market',end?'The market has closed. Set aside a tile and finish your visit.':'Add a tile to row '+(s.marker+1)+' of 7. When a row fills, its tiles become available for investment.');
- if(t==='token')return skill('Improve your hand','Use one exchange token to draw and discard up to two cards. Look for a new breed to increase your sale.');
+ if(t==='token')return skill('Improve your hand',k==='remove'?'Spend two tokens to remove one Shropshire permanently and gain 1 gold.':'Choose one or two cards to draw before seeing either. Then discard exactly that many. Look for a new breed.');
  if(t==='discard')return skill('Decide what to keep',p.hand.filter(id=>id===o.card).length>1?'You have another copy of this card. One copy is enough to contribute to a sale.':'Keep a mix of different breeds and compare breeding values before discarding.');
  if(t==='certs')return skill('Raise your sale value','Spend '+short(+k,'certificate')+' to raise your income and reach higher posts. You can also save them for a later sale.');
  if(t==='hire')return skill('Hire a '+k,workTips[k]);
  if(t==='build'&&k!=='back')return skill('Choose a building','Your '+(p.workers.craftsman===1?'craftsman':p.workers.craftsman+' craftsmen')+' can build this tile. Compare its fee, points and local actions before choosing a plot.');
  if(t==='place')return skill('Choose a plot','Pay £'+o.cost+' to '+(s.buildings[k]?'replace your old building.':'put a new stop on the trail.')+' A bird on a plot can earn gold.');
- if(t==='buy')return skill('Buy a new breed','Spend £'+o.cost+' to add '+o.label+'. The sheep contribute '+o.vp+' VP at scoring and can help future sales.');
+ if(t==='buy'){
+   const sheep=k.split('+'),best=key=>[...new Set(sheep)].reduce((sum,id)=>sum+cards[id][key],0);
+   const note=sheep.length>1?'Each copy scores. You need two different breeds and two shearers to use both in one wool sale.':
+     best('wool')>best('breed')?'This sheep is stronger for shearing. A wool sale of at least £5 lets you deliver wool and release a disc.':
+     'Use this for Wellington. A second copy scores its printed VP but adds nothing to the same sale.';
+   return skill('Invest in your flock','Spend £'+o.cost+' for '+o.label+' and '+o.vp+' VP. Different breeds here total '+best('breed')+' breeding and '+best('wool')+' wool.',note);
+ }
  if(t==='sail')return skill('Sail to a new space','Move '+short(o.steps,'step')+' without placing anything. You can upgrade from here on another sailing action.');
  if(t==='upgrade'&&k!=='back')return skill('Choose a harbour','This option includes the placement step. Compare the harbour reward with its cost before choosing a piece.');
  if(t==='house')return skill('Place a storehouse','Clear a space on your player board. Clearing linked neighbours completes a pair and unlocks its printed benefit.');
@@ -163,13 +174,13 @@ function advice(s,o){
  if(t==='local'){
   const detail={
    pair:'Trade two matching sheep for cash. You can only count one copy of a breed at Wellington.',
-   path:'Move two spaces on Pathfinder. Each new threshold can unlock a reward or a better plot.',
+   path:'Advance Pathfinder as shown. Each new threshold can unlock a reward or a better plot.',
    build:'Use your craftsmen to add a stop or improve an existing one. The cost depends on the extra craftsmen needed.',
-   wool:'Compare the wool numbers on your cards. Each sheep you shear leaves your hand until you refill.',
-   discard:'Trade the named breed for cash. You will draw back up at the end of the turn.',
+   wool:'Check the wool on each breed. Sheared cards go to the discard pile. Your next refill may bring different sheep.',
+   discard:'Trade the indicated sheep for cash. A normal refill comes at the end of the turn.',
    market:'Use your shepherds to choose new breeds. Check the price and how many shepherds each offer uses.',
    invest:'Open the completed market rows to see which bonuses you can afford.',
-   hazard:'Pay to remove a hazard. Its points are yours and the stop disappears for everyone.',
+   hazard:'The cleared hazard scores for you and the stop disappears for everyone. Compare the fees each rider would save.',
    gold:'Gold buys bonus cards. Use it before reaching the limit of five.',
    aux:'An auxiliary action printed here can be combined with other local actions.',
    sail:'Use the ship to reach a new harbour. Upgrading takes a step of its own.',

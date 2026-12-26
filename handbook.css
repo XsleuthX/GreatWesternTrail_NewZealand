@@ -88,6 +88,22 @@
 .hb-sequence>.ic{width:21px;height:21px;color:#946426;stroke-width:2.5}
 .hb-sequence small{font-size:12px;color:#526347}
 .hb-caption+.hb-caution{padding:0 16px 15px;margin:0;color:#60553c;font-size:14px}
+.hb-table{font-size:14px}
+.hb-hires,.hb-picks{display:grid;gap:7px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.hb-hires>div,.hb-picks>div{display:grid;align-items:center;gap:0 8px;padding:7px;background:#e6e8d0;border-radius:8px;grid-template-columns:auto minmax(0,1fr)}
+.hb-hires img{width:42px;aspect-ratio:1;border-radius:50%;grid-row:span 2}
+.hb-hires span{font-size:13px;text-transform:capitalize}
+.hb-hires b{color:#754517}
+.hb-picks{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));margin-top:12px}
+.hb-picks>div{background:#fff9e9;border:1px solid #d8c79d}
+.hb-picks img{width:clamp(52px,6vw,74px);aspect-ratio:1.35;object-fit:cover;border-radius:5px}
+.hb-picks b{display:block}
+.hb-combo{display:flex;align-items:flex-start;gap:13px;margin-top:15px;border-top:1px solid var(--line);padding-top:13px}
+.hb-combo>div:first-child{display:flex;flex:none}
+.hb-combo img{width:clamp(48px,6vw,68px);aspect-ratio:1;border:2px solid #fff8df;border-radius:8px;box-shadow:0 2px 4px #21231430}
+.hb-combo img+img{margin:11px 0 0 -10px;transform:rotate(5deg)}
+.hb-paper .hb-more a{color:#1f5740;text-decoration:underline;text-underline-offset:2px;font-weight:600}
+.hb-paper .hb-more p+p{margin-top:10px}
 .hb-sale{padding:15px clamp(14px,4vw,50px);gap:clamp(7px,1.7vw,20px)}
 .hb-fleece{max-width:125px;align-self:stretch;background:#fff2cd;padding:4px;border-radius:8px;border:1px solid #fdf7e4;box-shadow:0 2px 5px #0002}
 .hb-fleece img{width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:5px}
@@ -124,6 +140,9 @@
   .hb-nav h4{margin-block:8px}
   .hb-nav button{padding-block:8px}
 }
+@media(max-width:880px){
+  .hb-hires{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media(max-width:780px){
   .sheet.handbook-sheet{width:96vw;height:96dvh;max-height:96dvh}
   .hb-book{display:block;background:none}
@@ -147,6 +166,11 @@
   .hb-controls button,.hb-quiz button{font-size:13px;padding:6px 7px}
   .hb-controls button{flex:1 1 auto}
   .hb-caption{padding:11px 12px}
+  .hb-hires>div{padding:5px;column-gap:6px}
+  .hb-hires img{width:33px}
+  .hb-combo{display:block}
+  .hb-combo>div:first-child{float:left;margin:0 12px 5px 0}
+  .hb-combo+.hb-row{clear:both}
   .hb-row,.hb-note{gap:9px}
   .hb-sequence,.hb-sale{gap:4px;padding:11px 7px}
   .hb-sequence>div,.hb-sequence small{font-size:11.5px}

@@ -102,7 +102,7 @@ export function initPorts(s,ctx){
   s.harbourmasters=Object.fromEntries(sea.medium.map(([id],i)=>[id,masterDeck[i]]));
   for(const p of s.players){
     Object.assign(p,{ship:'dock',houses:0,storeSites:[],discs:sockets.map(socket=>socket.id),
-      aux:[1,1,0,0,0],permCert:0,permWool:0,certLimit:3,objectives:[],posts:[],harbourIds:[],masters:[]});
+      aux:[1,1,0,0,0],permCert:0,permWool:0,certLimit:3,objectives:[],posts:[],harbourIds:[],vacatedHarbours:[],masters:[]});
   }
 }
 
@@ -110,6 +110,9 @@ const skip=(label='Pass',detail='',meta={})=>({id:'port:skip',label,detail,...me
 const stepText=n=>n+(n===1?' step':' steps');
 const price=n=>n>0?'£'+n:n<0?'+£'+(-n):'Free';
 const sign=n=>n>0?'+'+n:String(n);
+const harbourTransfers=p=>p.harbourIds.filter(id=>harbours[id].medium).map(id=>({
+  id:'from-'+id,label:'Transfer disc from '+harbours[id].name,transfer:id,cost:0
+}));
 const tokenSource=(p,dark,price,required=false)=>{
   const left=sockets.filter(slot=>p.discs.includes(slot.id));
   const allowDark=dark||!left.some(x=>!x.dark);
@@ -126,13 +129,20 @@ const tokenSource=(p,dark,price,required=false)=>{
   // The forced fallback on page 20 applies to an exhausted board, not to
   // choosing a destination that makes an otherwise legal disc unaffordable.
   if(left.some(x=>(allowDark||!x.dark)&&x.cost<=p.money)||price>p.money)return [];
-  const transfers=p.harbourIds.filter(id=>harbours[id].medium).map(id=>({
-    id:'from-'+id,label:'Transfer disc from '+harbours[id].name,transfer:id,cost:0
-  }));
+  const transfers=harbourTransfers(p);
   return transfers.length?transfers:[{id:'none',label:'No disc available',cost:0}];
 };
+function mediumDiscs(p,h){
+  // Page 15 requires a disc still on the board and payment of the harbour fee
+  // first. Page 20 permits a transfer if removal is then unaffordable.
+  if(!p.discs.length||p.money<h.cost||p.harbourIds.includes(h.id)||p.vacatedHarbours?.includes(h.id))return [];
+  const slots=tokenSource(p,h.dark,h.cost);
+  return slots.length?slots:harbourTransfers(p);
+}
 function unlock(p,slot){
   if(slot.transfer){
+    // The old harbour stops scoring, but its one upgrade was already used.
+    (p.vacatedHarbours??=[]).push(slot.transfer);
     p.harbourIds.splice(p.harbourIds.indexOf(slot.transfer),1);
     return;
   }
@@ -147,8 +157,8 @@ function unlock(p,slot){
   if(slot.id.startsWith('hand'))p.limit++;
   if(slot.id==='step')p.steps++;
 }
-function discOptions(p,dark,cost,required,after,meta={}){
-  return tokenSource(p,dark,cost,required).map(slot=>{
+function discOptions(p,slots,cost,after,meta={}){
+  return slots.map(slot=>{
     let label=slot.label;
     if(slot.id.startsWith('aux')&&!['aux0','aux1'].includes(slot.id)){
       label=(p.aux[Number(slot.id[3])]?'Double ':'Unlock ')+slot.label.toLowerCase();
@@ -174,6 +184,7 @@ function reveal(s,p,e,ctx){
   const group=wool?'Wool sale':'Wellington income';
   const summary=selected.map(id=>ctx.cards[id].name).join(', ')||'No sheep';
   const options=[{id:'reveal:'+value, label:'Collect £'+sum,group,primary:true,
+    sale:{selected:[...selected],sum,used,permanent,wool},
     detail:summary+(permanent?' · +'+permanent+' permanent':'')+(used?' · '+used+' certificate'+(used===1?'':'s'):''),
     run:()=>{
       for(const id of selected){
@@ -231,7 +242,7 @@ function deliver(s,p,e,ctx){
 }
 function postDisc(s,p,e,ctx){
   const q=byPost[e.post];
-  const list=discOptions(p,q.dark,q.cost,!q.wool,slot=>{
+  const list=discOptions(p,tokenSource(p,q.dark,q.cost,!q.wool),q.cost,slot=>{
     if(slot.id==='none')return;
     p.posts.push(q.id);
     p.money-=q.cost;
@@ -272,8 +283,10 @@ function sail(s,p,e,ctx){
         detail:stepText(distance)+' · Stop without upgrading',
         run:()=>{p.ship=target;ctx.log('Sailed '+stepText(distance)+' to '+label);}});
     }
-    if(!h||distance>=e.n||p.harbourIds.includes(h.id)||p.money<h.cost)continue;
-    if(h.medium?(remote||!tokenSource(p,h.dark,h.cost).length):p.houses>=10)continue;
+    if(!h||distance>=e.n)continue;
+    if(h.medium){
+      if(remote||!mediumDiscs(p,h).length)continue;
+    }else if(p.harbourIds.includes(h.id)||p.money<h.cost||p.houses>=10)continue;
     // Send a movement path to the camera only on committing the placement.
     const master=h.medium&&s.harbourmasters[h.id];
     upgrades.push({...meta,steps:path.length,id:'upgrade:'+target,label:'Upgrade '+h.name,group:remote?'Remote placement':'Sail and upgrade',
@@ -330,7 +343,7 @@ function upgradePort(s,p,e,ctx){
   };
   const meta={sea:true,target:e.target};
   if(!e.remote&&e.path.length>1)meta.path=e.path;
-  const options=h.medium?discOptions(p,h.dark,h.cost,false,finish,meta):storeOptions(p,ctx,finish,meta);
+  const options=h.medium?discOptions(p,mediumDiscs(p,h),h.cost,finish,meta):storeOptions(p,ctx,finish,meta);
   options.push({id:'upgrade:back',label:'Change destination',sea:true,run:()=>ctx.push(e.back)});
   return options;
 }
@@ -403,7 +416,7 @@ function playObjective(s,p,e,ctx){
 }
 export function portChoices(s,p,e,ctx){
   switch(e.type){
-    case 'firstDisc':return discOptions(p,false,0,true,slot=>ctx.log('Pathfinder 0 · '+slot.label));
+    case 'firstDisc':return discOptions(p,tokenSource(p,false,0,true),0,slot=>ctx.log('Pathfinder 0 · '+slot.label));
     case 'sail':case 'remote':return sail(s,p,e,ctx);
     case 'upgradePort':return upgradePort(s,p,e,ctx);
     case 'master':return master(s,p,e,ctx);

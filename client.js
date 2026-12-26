@@ -4,8 +4,8 @@ import {harbours} from './ports.js';
 import {createWorld} from './world.js';
 import {createTable} from './table.js';
 import {hintFor,practiceRival} from './practice.js';
-import {deliveryPanel,rideWarning} from './delivery-view.js';
-import {tutorialGame,coach,afterChoice,reviews,availableReviews,nextReview} from './coach.js';
+import {deliveryPanel,rideWarning,decisionPanel,answerQuestion} from './delivery-view.js';
+import {tutorialGame,coach,advice,afterChoice,reviews,availableReviews,nextReview} from './coach.js';
 import {introduction,tutorialHeader,lessonPane,pinFocus,lessonFocus,quiz,notebook,finishLesson} from './tutorial-ui.js';
 import {connectRoom} from './network.js';
 import {esc,icon,cmd,photo,neutral,titleOf,tileOf,handCard,cardDetail,atlas} from './ui.js';
@@ -351,7 +351,7 @@ function guidedOptions(){
  const rest=opts.filter(o=>o!==tip.option);
  const alternatives=rest.length?`<details class="others" ${tip.opening?'':'open'}><summary>Other choices (${rest.length})</summary>${optionList(rest)}</details>`:'';
  const comparison=compareHTML(s,lesson,opts,tip);
- return `${lessonPane(tip)}<div class="recommendedLabel">${icon('star')}Suggested action</div>${actionHTML(tip.option)}${comparison}${componentLink()}${strategyNote(s,lesson,opts,tip,!!comparison)}${alternatives}`;
+ return `${lessonPane(tip)}${decisionPanel(s,opts,tip.option)}<div class="recommendedLabel">${icon('star')}Suggested action</div>${actionHTML(tip.option)}${comparison}${componentLink()}${strategyNote(s,lesson,opts,tip,!!comparison)}${alternatives}`;
 }
 function componentLink(){
  const has=re=>opts.some(o=>re.test(o.id));
@@ -754,6 +754,8 @@ document.addEventListener('change',e=>{
  previewBoard(s,{option,comparing:option!==tip.option},fast);
 });
 document.addEventListener('click',e=>{
+ const prediction=e.target.closest('[data-predict]');
+ if(prediction)return answerQuestion(prediction);
  if(e.target.closest('.handbook-sheet')&&onBookClick(e.target))return;
  if(e.target.closest('.market-sheet')&&onMarketClick(e.target)){
    decoratePreviews(modal,s,opts,guideSeat());
@@ -908,7 +910,11 @@ document.addEventListener('click',e=>{
    case 'hint':{
      if(net||observingAI()||spectator)return;
      const hint=hintFor(s,opts);
-     if(hint.option)open(hint.title||'Suggested choice',deliveryPanel(s,hint)+actionHTML(hint.option));
+     if(hint.option){
+       const guide=hint.title?hint:{...hint,...advice(s,hint.option)};
+       open(guide.title,deliveryPanel(s,guide)+decisionPanel(s,opts,guide.option)+actionHTML(guide.option)+
+         compareHTML(s,null,opts,guide,null,true));
+     }
      return;
    }
    case 'pick':if(net||myTurn()){hide();select(opts[Number(id)])}return;

@@ -1,8 +1,9 @@
-import {cards,routes,activeFace} from './engine.js';
+import {cards,routes,activeFace,spacesLeft} from './engine.js';
+import {marketRace} from './table-lessons.js';
 import {posts,harbours} from './ports.js';
 import {deliveryOptions} from './score-preview.js';
 import {distances} from './rival-policy.js';
-import {itinerary,auxiliarySize,nextPort,objectivePlan} from './itinerary.js';
+import {itinerary,auxiliarySize,nextPort,objectivePlan,portFit} from './itinerary.js';
 
 const plural=(n,word)=>n+' '+word+(n===1?'':'s');
 const find=(opts,id)=>opts.find(o=>o.id===id);
@@ -93,6 +94,10 @@ function atSale(s,p,opts,sale){
   const {best,spend,used,missed,now,current,income}=sale;
   if(!best)return;
   const urgent=best.vp<0||current?.vp<0;
+  const dog=find(opts,'play:Sheepdog');
+  if(dog&&p.cert<p.certLimit&&(fallback(best)||sale.gap===1))
+    return tip(dog,'Play the Sheepdog before selling','Take a certificate, then draw a replacement card. Check the new sale value before collecting.',
+      'Once you start choosing sheep or certificates, the four Wellington steps count as one action. Your next card must wait until after foresight.',sale,true);
   if(missed.length){
     const id=missed.sort((a,b)=>cards[b].breed-cards[a].breed)[0];
     return tip(find(opts,'reveal:toggle:'+id),'Include another breed',
@@ -184,13 +189,23 @@ export function deliveryHint(s,opts){
     const go=find(opts,'upgrade:'+port)||opts.filter(o=>o.id.startsWith('sail:')&&steps[o.target]<steps[p.ship])
       .sort((a,b)=>steps[a.target]-steps[b.target])[0];
     return tip(go,'Open another destination','Harbour '+port.toUpperCase()+' unlocks '+q.label+'. Reserve one sailing step for the upgrade.',
-      'A storehouse opens the route. You still need to meet the post value when selling sheep.');
+      portFit(p,q)+(q.cost?' Reserve £'+q.cost+' for transport.':' Transport is free.'));
   }
   const move=kind==='ride'||!e&&s.phase==='move';
   const moves=move&&opts.filter(o=>o.id.startsWith('move:'));
   const wellington=move&&cheapest(moves.filter(o=>o.target==='Wellington'));
-  if(move&&s.finalBy==null&&!wellington&&!opts.some(o=>o.id.startsWith('play:')&&cards[o.card]?.type==='action'))
-    return itinerary(s,p,moves,forecast(s,p));
+  if(move&&s.finalBy==null&&!wellington&&!opts.some(o=>o.id.startsWith('play:')&&cards[o.card]?.type==='action')){
+    const race=marketRace(s,p);
+    // If others can fill the market before our next move, favour stops that
+    // still put Wellington within a single normal ride. Never assume they will.
+    const near=race?.close?moves.filter(o=>routes(s,p.steps,p.id,o.target).some(r=>r.target==='Wellington')):[];
+    const plan=itinerary(s,p,near.length?near:moves,forecast(s,p));
+    if(plan&&near.length){
+      plan.trail=[plan.option.target,'Wellington'];
+      plan.why='This stop keeps Wellington within one more ride on the current board. Check whether the delivery earns enough points before committing.';
+    }
+    return plan;
+  }
   if(!e&&!move&&s.finalBy==null){
     const sail=opts.find(o=>o.id.startsWith('local:sail'));
     const port=nextPort(p);
@@ -213,7 +228,7 @@ export function deliveryHint(s,opts){
   const weak=fallback(sale.best),short=weak||sale.gap===1;
   if(wellington){
     if(opts.some(o=>o.id.startsWith('play:')&&cards[o.card]?.type==='action'))return;
-    if(s.marker===6&&s.bonusMarket[6][2]&&s.finalBy==null&&sale.best.vp>=0)
+    if(spacesLeft(s)===1&&s.finalBy==null&&sale.best.vp>=0)
       return tip(wellington,'Claim the market token',routeTo(sale.best,sale.spend),
         'One bonus space remains. Completing this delivery takes the 5 VP token and triggers the last turns.',sale,true);
     if(weak){

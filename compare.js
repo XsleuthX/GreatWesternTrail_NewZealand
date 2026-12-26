@@ -1,7 +1,7 @@
 // Compare only choices already offered to this seat. Looking at a lesson must
 // never advance a deck, consume a worker or reveal another player's cards.
 import {boardTrace} from './board.js';
-import {cards} from './engine.js';
+import {cards,jobPrices} from './engine.js';
 import {designActions,privateTiles} from './actions.js';
 import {harbours,posts,sockets,storeBonuses,records} from './ports.js';
 
@@ -89,7 +89,22 @@ function route(s,p,o){
  const purpose=o.target==='Wellington'?'Sell one sheep per breed and place a delivery disc.':
    !b||b.owner>=0&&b.owner!==p.id?'Use one auxiliary action here.':
    stops[face]||designActions[tile];
- return (o.steps?plural(o.steps,'step')+' · £'+o.cost+' fees. ':'')+purpose;
+ const cash=p.money-(o.cost||0);
+ let fact='';
+ if(tile==='A'){
+   const jobs=Object.entries(s.jobs).filter(([job,rows])=>p.workers[job]<5&&rows.length)
+     .map(([job,rows])=>[job,Math.min(...rows.map(i=>jobPrices[i]))]).sort((a,b)=>a[1]-b[1]);
+   if(jobs.length)fact=' Cheapest hire now · '+jobs[0][0]+' £'+jobs[0][1]+'.';
+ }else if(tile==='E'){
+   const wool=[...new Set(p.hand)].filter(id=>cards[id]?.breed).map(id=>cards[id].wool)
+     .sort((a,b)=>b-a).slice(0,p.workers.shearer).reduce((n,v)=>n+v,p.permWool);
+   fact=' With this hand · up to £'+wool+' from wool.';
+ }else if(tile==='F'){
+   fact=' Arrive with £'+cash+'.'+(p.hand.includes('Southdown')?' Trade a Southdown for £3 more.':'');
+ }else if(b?.owner>=0&&b.owner!==p.id||s.hazards[o.target]){
+   fact=p.aux[2]&&cash>=2&&p.cert<p.certLimit?' Pay £2 to bank a certificate.':' A draw and discard may improve your hand.';
+ }
+ return (o.steps?plural(o.steps,'step')+' · £'+o.cost+' fees. ':'')+purpose+fact;
 }
 function postValue(p,q){
  const pair=(q.id==='sheep1'&&p.posts.includes('sheep3'))||(q.id==='sheep3'&&p.posts.includes('sheep1'));
@@ -113,17 +128,26 @@ function held(p,o,tradePair){
  return 'Remaining breeds give £'+income+' in breeding or £'+wool+' wool at E before bonuses.';
 }
 
-export function comparison(s,lesson,opts,tip,inspect){
+export function comparison(s,lesson,opts,tip,inspect,live=false){
  const focus=tip?.option;
- if(!focus||!lesson||lesson.paused||s.actor!==0||s.phase==='end'||!opts.includes(focus))return null;
- const p=s.players[0],kind=focus.id.split(':')[0];
+ if(!focus||(!live&&(!lesson||lesson.paused||s.actor!==0))||s.phase==='end'||!opts.includes(focus))return null;
+ const p=s.players[s.actor??s.active],kind=focus.id.split(':')[0];
  const others=opts.filter(o=>o!==focus&&o.id.startsWith(kind+':')&&!['back','toggle','none'].includes(key(o)));
  const pair=(title,alternate,read,lesson)=>alternate?{title,alternate,first:read(focus),second:read(alternate),lesson}:null;
  if(kind==='place'&&others.length)return plots(s,p,focus,others,inspect);
  if(kind==='start'||kind==='move'){
-   const alt=best(others.filter(o=>o.target!==focus.target&&(!s.hazards[o.target]||s.hazards[focus.target])),
-     o=>10*Number(o===tip.alternative)+3*Number(s.buildings[o.target]?.tile==='F')-(o.cost||0)-(o.steps||0)*.2);
-   return pair('Compare stops',alt,o=>route(s,p,o),kind==='start'?'The first stop is free. Choose the skill you want to build early.':'Only the last stop gives actions. Unused steps do not carry over.');
+   const alt=best(others.filter(o=>o.target!==focus.target),o=>{
+     const tile=s.buildings[o.target]?.tile;
+     const budget=p.money-(o.cost||0)+(p.hand.includes('Southdown')?3:0);
+     const value=o===tip.alternative?25:o.target==='Wellington'?18:
+       tile==='F'&&s.sheepMarket.length&&budget>=5?8:tile==='E'&&p.workers.shearer>1?9:
+       tile==='A'?6:tile==='B'||tile==='G'?5:tile?2:0;
+     return value-(o.cost||0)-(o.steps||0)*.2;
+   });
+   const race=[focus,alt].some(o=>o?.target==='Wellington');
+   return pair('Compare stops',alt,o=>route(s,p,o),kind==='start'?'The first stop is free. A hire helps on later trips. A sheep purchase usually pays off after a reshuffle.':
+     race?'An extra stop can improve your sale, but rivals can fill the bonus market while you wait. Compare your open posts before riding.':
+     'Only the last stop gives actions. Unused steps do not carry over.');
  }
  if(kind==='hire'){
    const skill=key(focus);
@@ -181,13 +205,13 @@ export function comparison(s,lesson,opts,tip,inspect){
      o=>4*Number(o.target===focus.target)+2*Number(!o.id.startsWith(kind+':'))+o.steps);
    return pair('Compare voyages',alt,o=>{
      const h=Object.values(harbours).find(h=>h.at.includes(o.target));
-     const landing=!h?'Move the ship without opening a harbour.':p.harbourIds.includes(h.id)?'You have already opened this harbour.':
+     const landing=!h?'Move the ship without opening a harbour.':p.vacatedHarbours?.includes(h.id)?'You transferred this disc. You cannot upgrade here again.':p.harbourIds.includes(h.id)?'You have already opened this harbour.':
        'Future upgrade · '+price(h.cost)+' · '+h.description+'.';
      return plural(o.steps,'step')+'. '+(o.id.startsWith('upgrade:')&&h?price(h.cost)+' · '+h.description+'.':landing);
    },'Opening a harbour takes a sailing step, even if your ship is already there.');
  }
  if(kind==='objective'&&cards[key(focus)]?.tasks){
-   const seen=records(s,p,[...p.hand,...p.discard]);
+   const seen=records(s,p,live?p.hand:[...p.hand,...p.discard]);
    const tasks=o=>Object.entries(cards[key(o)].tasks);
    const met=o=>tasks(o).filter(([k,n])=>seen[k]>=n).length;
    const alt=best(others.filter(o=>cards[key(o)]?.tasks),o=>met(o)/tasks(o).length);
@@ -206,7 +230,7 @@ export function comparison(s,lesson,opts,tip,inspect){
    const current=opts.find(o=>o.id==='reveal:breed');
    if(!current)return null;
    const using=o=>o===current?s.pending[0].certs||0:+key(o);
-   const sale=o=>Number(current.label.match(/£(\d+)/)?.[1])-using(current)+using(o);
+   const sale=o=>current.sale.sum-current.sale.used+using(o);
    const alt=kind==='certs'?current:best(opts.filter(o=>o.id.startsWith('certs:')),o=>Math.abs(sale(o)-sale(current)));
    if(!alt)return null;
    const newly=posts.filter(q=>!q.wool&&q.n>Math.min(sale(focus),sale(alt))&&q.n<=Math.max(sale(focus),sale(alt))&&
@@ -231,16 +255,16 @@ export function comparison(s,lesson,opts,tip,inspect){
  return null;
 }
 
-export function compareHTML(s,lesson,opts,tip,inspect){
- const data=comparison(s,lesson,opts,tip,inspect);
+export function compareHTML(s,lesson,opts,tip,inspect,live=false){
+ const data=comparison(s,lesson,opts,tip,inspect,live);
  if(!data)return '';
  const {title,alternate,first,second,lesson:note,expanded}=data;
  const index=opts.indexOf(alternate);
  if(index<0)return '';
- const select=alternate.id.startsWith('place:')?`<label class="lc-picker">Preview a plot
+ const select=!live&&alternate.id.startsWith('place:')?`<label class="lc-picker">Preview a plot
    <select aria-label="Preview a plot">${[tip.option,...opts.filter(o=>o!==tip.option&&o.id.startsWith('place:'))]
      .map(o=>`<option value="${opts.indexOf(o)}" ${o===(inspect||tip.option)?'selected':''}>${esc(o.label)}${o===tip.option?' · Suggested':''}</option>`).join('')}</select></label>`:'';
- return `<details class="lesson-compare"${expanded?' open':''}>
+ return `<details class="lesson-compare"${expanded&&!live?' open':''}>
    <summary>${esc(title)}</summary>
    ${select}
    <div class="lc-choices">

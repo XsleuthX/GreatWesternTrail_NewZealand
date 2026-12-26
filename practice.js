@@ -63,7 +63,8 @@ function generalChoice(s,options,planning){
    if(t==='buy')return 12+(o.vp||0)+value(o.card)-.2*(o.cost||0);
    if(t==='build')return 15+(o.vp||0)-.25*(o.cost||0)+((i+s.round)%3)*.12;
    if(t==='hire')return 17-(o.cost||0)+((p.workers[k]||1)<2?2:0)+(k==='shepherd'&&p.workers.shepherd<3?7:k==='sailor'?2:0);
-   if(t==='aux')return k==='cert'&&(!desirable||planning&&p.cert+Number(o.id.split(':')[2])<=p.certLimit)?21:
+   if(t==='aux'&&planning&&k==='cert'&&p.cert+Number(o.id.split(':')[2])>p.certLimit)return -99;
+   if(t==='aux')return k==='cert'&&(!desirable||planning)?21:
      planning&&k==='cycle'&&spare?18:k==='path'&&p.pathfinder<16?14:k==='money'?12:6;
    if(planning&&t==='invest'&&s.bonusMarket[k][o.id.split(':')[2]]?.type==='cert')return 50;
    if(t==='invest')return 12+o.vp-.2*o.cost+(/certificate|Pathfinder/.test(o.label)?4:0);
