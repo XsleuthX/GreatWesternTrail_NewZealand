@@ -1,13 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {act, choices, newGame, score} from './engine.js'
-import {suggest} from './practice.js'
+import {practiceRival,suggest} from './practice.js'
 import {tutorialSeed, opening} from './lesson.js'
 
 function takeRivalTurn(s) {
   for(let n=0;s.actor===1&&s.phase!=='end';n++){
     assert.ok(n<100, 'Rowan must finish the turn')
-    s=act(s,suggest(s).id)
+    s=act(s,practiceRival(s).id)
   }
   return s
 }
@@ -60,7 +60,7 @@ test('Resuming each lesson choice preserves the deal and the next trip reaches f
   s=takeRivalTurn(s)
   assert.equal(s.phase,'move')
   assert.equal(s.actor,0)
-  for(let i=0;i<900&&s.phase!=='end';i++)s=act(s,suggest(s).id)
+  for(let i=0;i<900&&s.phase!=='end';i++)s=act(s,(s.actor?practiceRival(s):suggest(s)).id)
   assert.equal(s.phase,'end')
   assert.ok(s.players.every(p=>p.trips>1&&Number.isInteger(score(s,p.id).total)))
 })

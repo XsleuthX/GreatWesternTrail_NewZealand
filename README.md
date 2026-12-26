@@ -51,6 +51,16 @@ Select a name to view that player’s hand, resources and station. The eye marks
 
 Drag to pan, scroll or pinch to zoom, and use the target icon to follow the active player. Hover over a route for a preview. The highlighted numbers show step counts. Select a destination to check the fees and confirm the ride.
 
+## Learn to plan a delivery
+
+On your turn, press **?** beside the bonus market to ask for a hint. Near Wellington the hint shows one card per breed, your certificates, the sale value and the points at the available posts. A risky ride also shows a warning before you confirm. Choose **Plan delivery** to see another option without spending a turn.
+
+For example, suppose you have already delivered to local post 1. Your different breeds add up to £5 and you have no overseas post open. Taking post 3 would complete the pair and cost 3 VP. If you have unlocked the certificate action, stop before Wellington and pay £2 for a certificate. Spend it at the sale to reach £6 and use local post 6 if it is still open.
+
+- Count each breed once. Exchanges let you draw before discarding, but a new breed is never guaranteed.
+- Check which destinations you have used. A storehouse at harbour A or C can open a sheep post at 5 or 7. Save extra certificates for the next trip when they would add cash without opening a better destination.
+- Collecting income locks your sale value. You can still change the post until you release the disc. If post 0 is your only option, its £6 reward costs 8 VP each time.
+
 ## Playing with the pieces
 
 - The turn strip marks movement, location actions and refill. Select it to see which actions share a slot, how an auxiliary action changes the visit and when the hand refills. At Wellington the middle step tracks four stages. Available actions can change after collecting money or spending cards.
@@ -104,6 +114,8 @@ npm test
 ```
 
 For the optional Chrome integration tests, install Playwright with `npm install --no-save --package-lock=false playwright`. Set `CHROME_PATH` to your browser executable if it differs from the Windows default. Run `npm run test:browser`. Tests use disposable profiles and write screenshots to `playtest/`.
+
+Run `npm run test:delivery` to play 240 games with a player following Hint against every pair and trio of AI rivals on fixed and shuffled layouts. Use `node delivery-benchmark.mjs --start 24 --seeds 12` to try another set of deals. The report separates the zero post and 1 + 3 penalties and checks the score of every finished game.
 
 - `engine.js`, `actions.js` and `ports.js` implement legal choices, costs, deliveries and scoring.
 - `lesson.js`, `coach.js` and `tutorial-ui.js` provide the opening, adaptive tips and notebook. The tutorial uses the normal rules.

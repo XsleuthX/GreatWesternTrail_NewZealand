@@ -13,7 +13,7 @@ for(const path of boardTrace.seaPaths)for(let i=1;i<path.length;i++){
   seaLinks[path[i-1]].push(path[i]);seaLinks[path[i]].push(path[i-1]);
 }
 // Distances to each possible harbour, including both approaches where allowed.
-const distances=Object.fromEntries(Object.values(harbours).map(h=>{
+export const distances=Object.fromEntries(Object.values(harbours).map(h=>{
   const queue=h.at.slice(),steps=Object.fromEntries(queue.map(x=>[x,0]));
   for(const x of queue)for(const y of seaLinks[x])if(steps[y]==null){
     steps[y]=steps[x]+1;queue.push(y);

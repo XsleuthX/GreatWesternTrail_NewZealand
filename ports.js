@@ -174,7 +174,7 @@ function reveal(s,p,e,ctx){
   const group=wool?'Wool sale':'Wellington income';
   const summary=selected.map(id=>ctx.cards[id].name).join(', ')||'No sheep';
   const options=[{id:'reveal:'+value, label:'Collect £'+sum,group,primary:true,
-    detail:summary+(permanent?' · +'+permanent+' permanent':'')+(used?' · '+used+' certificates':''),
+    detail:summary+(permanent?' · +'+permanent+' permanent':'')+(used?' · '+used+' certificate'+(used===1?'':'s'):''),
     run:()=>{
       for(const id of selected){
         p.hand.splice(p.hand.indexOf(id),1);
@@ -465,6 +465,9 @@ function bestObjectives(p,deck,available){
   }
   return search(0,available);
 }
+export function tradingPostPoints(ids){
+  return ids.reduce((n,id)=>n+byPost[id].vp,0)-(ids.includes('sheep1')&&ids.includes('sheep3')?3:0);
+}
 export function portScore(s,p){
   const deck=deckOf(p),available=records(s,p,deck),goals=bestObjectives(p,deck,available);
   const masterScores={
@@ -475,7 +478,7 @@ export function portScore(s,p){
   const adj=(a,b)=>p.harbourIds.includes(a)&&p.harbourIds.includes(b)?4:0;
   const pair=(a,b,n)=>p.storeSites.includes(a)&&p.storeSites.includes(b)?n:0;
   return {
-    posts:p.posts.reduce((n,id)=>n+byPost[id].vp,0)-(p.posts.includes('sheep1')&&p.posts.includes('sheep3')?3:0),
+    posts:tradingPostPoints(p.posts),
     harbours:p.harbourIds.reduce((n,id)=>n+harbours[id].vp,0)+adj('aj','u')+adj('u','k'),
     masters:p.masters.reduce((n,id)=>n+masterScores[id],0),
     objectives:goals.score,hand:p.discs.includes('hand2')?0:3,stores:pair(1,2,2)+pair(3,4,4)

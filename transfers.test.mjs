@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {act,choices,newGame} from './engine.js';
 import {afterChoice,coach,tutorialGame} from './coach.js';
-import {suggest} from './practice.js';
+import {practiceRival} from './practice.js';
 import {transfers} from './transfers.js';
 
 const spot=x=>x.board+'/'+x.spot;
@@ -23,7 +23,7 @@ test('Both sides use real before and after slots through the entire tutorial',()
   const seen=new Set();
   for(let n=0;n<600&&s.phase!=='end';n++){
     const options=choices(s),bot=s.actor!==0;
-    const o=bot?suggest(s,options):coach(s,lesson,options).option;
+    const o=bot?practiceRival(s,options):coach(s,lesson,options).option;
     const t=act(s,o.id),snapshot=JSON.stringify([s,o,t]);
     const list=transfers(s,o,t);
     assert.equal(JSON.stringify([s,o,t]),snapshot);
@@ -140,7 +140,7 @@ test('Online viewers and local seats observe the same movements without sending 
   let {state:s,lesson}=tutorialGame();
   const kinds=new Set();
   for(let i=0;s.phase!=='end'&&i<600;i++){
-    const opts=choices(s),o=s.actor?suggest(s,opts):coach(s,lesson,opts).option;
+    const opts=choices(s),o=s.actor?practiceRival(s,opts):coach(s,lesson,opts).option;
     const next=act(s,o.id);
     for(const viewer of [0,1]){
       const event={player:s.actor,...(viewer===s.actor?o:o.path?{path:o.path,sea:!!o.sea}:o.id.startsWith('foresightB:')?{id:o.id}:{})};

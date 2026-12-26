@@ -23,7 +23,11 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
      for(let i=0;i<roles.length;i++){
        const role=roles[i]==='A'?'ai':'human';
        form.querySelector('[data-seat="'+i+'"][data-role="'+role+'"]').click();
-       if(role==='human')f[i?'name'+(i+1):'name'].value='Rider '+(i+1);
+       if(role==='human'){
+         const field=f[i?'name'+(i+1):'name'];
+         field.value='Rider '+(i+1);
+         field.dispatchEvent(new Event('input',{bubbles:true}));
+       }
      }
      if(f.openHand.checked!==!roles.includes('H'))throw Error('Open hand default · '+roles);
      if(f.openHand.checked!==open)f.openHand.click();
@@ -80,7 +84,7 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
      }
    }
    console.log(variants+' seating and visibility combinations passed their opening round.');
-   for(const [roles,open] of [['H',false],['A',true],['AA',true],['AAA',true],['AHA',false],['HAHA',false],['AHHA',true]]){
+   for(const [roles,open] of [['H',false],['A',true],['AA',true],['AAA',true],['HAA',true],['HAAA',false],['AHA',false],['HAHA',false],['AHHA',true]]){
      await start(roles,open);
      if(roles==='HAHA'){
        await play('review');

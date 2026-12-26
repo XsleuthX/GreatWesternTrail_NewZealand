@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {act,choices} from './engine.js';
 import {tutorialGame,coach,afterChoice} from './coach.js';
 import {strategyPick} from './strategy.js';
-import {suggest} from './practice.js';
+import {practiceRival} from './practice.js';
 import {comparison,compareHTML} from './compare.js';
 
 test('Opening choices explain the value of a trade, hire, certificate and delivery before committing',()=>{
@@ -11,7 +11,7 @@ test('Opening choices explain the value of a trade, hire, certificate and delive
  const seen=[];
  for(let i=0;i<150&&s.players[0].trips===0;i++){
    const opts=choices(s);
-   if(s.actor){s=act(s,suggest(s,opts).id);continue}
+   if(s.actor){s=act(s,practiceRival(s,opts).id);continue}
    const tip=coach(s,lesson,opts),o=tip.option,data=comparison(s,lesson,opts,tip);
    if(o.id==='local:pair'){
      assert.match(data.first,/£9/);assert.match(data.second,/£7/);seen.push('order');
@@ -69,7 +69,7 @@ test('Every comparison points at an actual legal alternative and ignores hidden 
      const opts=choices(s),tip=coach(s,lesson,opts);
      if(s.actor){
        assert.equal(compareHTML(s,lesson,opts,tip),'');
-       s=act(s,suggest(s,opts).id);continue;
+       s=act(s,practiceRival(s,opts).id);continue;
      }
      const pick=strategyPick(s,lesson,opts,tip);
      const shown=pick&&pick.option!==tip.option?{...tip,option:pick.option,alternative:tip.option}:tip;

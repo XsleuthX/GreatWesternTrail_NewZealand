@@ -1,5 +1,5 @@
 import {cards,score,marketSize} from './engine.js';
-import {posts,harbours,masters,objectiveCards,portChoices,sockets} from './ports.js';
+import {posts,harbours,masters,objectiveCards,portChoices,sockets,tradingPostPoints} from './ports.js';
 
 // Only price known pieces. A score for a whole hand would leak hidden cards,
 // overlap objectives and count rewards the player has yet to choose.
@@ -23,11 +23,12 @@ function rows(s,p,patch={}){
 }
 
 function postPoints(s,p,q){
-  const before=rows(s,p)['Trading posts'],after=rows(s,p,{posts:[...p.posts,q.id]})['Trading posts'];
+  const before=tradingPostPoints(p.posts),after=tradingPostPoints([...p.posts,q.id]);
   const reward=supplyVP(s,q.reward);
+  const pair=after-before<q.vp;
   return change(after-before+reward,include('Posts '+numeral(before)+' → '+numeral(after),
-    after-before<q.vp?'1 + 3 pair':null,
-    reward?'Romney '+sign(reward):q.reward==='Romney'?'No Romney left':null));
+    pair?'1 + 3 pair':null,
+    reward?'Romney '+sign(reward):q.reward==='Romney'?'No Romney left':null),{pair});
 }
 
 function destination(s,p,q,account=p){
@@ -39,7 +40,18 @@ function destination(s,p,q,account=p){
   const transfers=discs.filter(a=>a.id.startsWith('disc:from-'));
   if(!transfers.length)return base;
   const lost=Math.min(...transfers.map(a=>harbours[a.id.slice(10)].vp));
-  return change(base.vp-lost,include(base.note,'Transfer costs at least '+lost+' VP'),{estimate:true});
+  return change(base.vp-lost,include(base.note,'Transfer costs at least '+lost+' VP'),{estimate:true,pair:base.pair,transfer:lost});
+}
+
+// The estimate and Hint must agree on unlocks, fees, discs and the 1 + 3
+// penalty. A locked sale has already put the income in the player's purse.
+export function deliveryOptions(s,p,income,{wool=false,cash=p.money+income}={}){
+  const after={posts:p.posts,discs:p.discs,aux:p.aux,harbourIds:p.harbourIds,money:cash};
+  return portChoices(s,after,{type:'deliver',wool,n:income},{})
+    .filter(a=>a.id.startsWith('post:')).map(a=>{
+      const q=postById[a.id.slice(5)];
+      return {q,...destination(s,p,q,after)};
+    }).sort((a,b)=>b.vp-a.vp||b.q.n-a.q.n);
 }
 
 function saleEstimate(s,p,o){
@@ -48,13 +60,10 @@ function saleEstimate(s,p,o){
   const wool=o.id==='reveal:wool';
   const income=amount(o.id.startsWith('certs:')?o.detail:o.label);
   if(!Number.isFinite(income)||wool&&income<5)return null;
-  const after={posts:p.posts,discs:p.discs,aux:p.aux,harbourIds:p.harbourIds,money:p.money+income};
-  const options=portChoices(s,after,{type:'deliver',wool,n:income},{});
-  const placements=options.filter(a=>a.id.startsWith('post:')).map(a=>postById[a.id.slice(5)]);
-  if(!placements.length)return null;
-  const best=placements.map(q=>({q,...destination(s,p,q,after)})).sort((a,b)=>b.vp-a.vp)[0];
+  const [best]=deliveryOptions(s,p,income,{wool});
+  if(!best)return null;
   if(best.empty)return best;
-  return change(best.vp,include('Top post',best.q.label,best.note.includes('1 + 3')?'1 + 3 pair':null),{estimate:true});
+  return change(best.vp,include('Top post',best.q.label,best.pair?'1 + 3 pair':null),{estimate:true});
 }
 
 function placement(s,p,o,kind,key){

@@ -16,3 +16,27 @@
 .vp-preview.gain b{color:#1d5737;background:#dbf3cd}
 .vp-preview.loss b{color:#842e1c;background:#ffdbca}
 .vp-preview.risk b{color:#6a420d;background:#ffecb3}
+.delivery-plan{margin-bottom:15px;font-size:15px;line-height:1.45}
+.delivery-plan p{margin:13px 0 9px;color:#233f33}
+.dp-sum,.dp-sum>span,.dp-flock,.dp-posts,.dp-ticket b,.dp-why{display:flex;align-items:center;gap:7px}
+.dp-sum{justify-content:center;flex-wrap:wrap;font-weight:700;color:#285c47;gap:10px}
+.dp-sum strong{font:600 24px var(--serif)}
+.dp-sum .ic{color:#99611e}
+.dp-flock{flex-wrap:wrap;justify-content:center}
+.dp-flock span{position:relative;margin-bottom:5px}
+.dp-flock img{display:block;width:36px;height:44px;object-fit:cover;border:1px solid #cca96c;border-radius:6px;box-shadow:0 2px 3px #41260920}
+.dp-flock b{position:absolute;bottom:-5px;right:-3px;background:#225543;color:#fff8dd;border:1px solid #fff3ce;border-radius:50%;width:19px;text-align:center;font-size:12px;line-height:17px}
+.dp-caption{display:block;color:#695434;text-align:center;margin-top:6px}
+.dp-posts{align-items:stretch;margin-top:13px}
+.dp-ticket{flex:1;display:grid;align-content:start;justify-items:center;gap:2px;background:#e4eedc;color:#214d37;border:1px solid #b2c59d;border-radius:9px;text-align:center;padding:9px 5px}
+.dp-ticket small,.dp-ticket span{font-size:12px}
+.dp-ticket strong{font:600 17px/1.15 var(--serif)}
+.dp-ticket b{gap:4px;font-size:16px}
+.dp-ticket .ic{height:15px;width:15px;fill:currentColor}
+.dp-ticket.dp-loss,.dp-warning{background:#ffe9d7;border:1px solid #e0aa88;color:#80341e}
+.dp-why{align-items:flex-start;color:#476054;font-size:13px;padding:10px;background:#eee7d2;border-radius:7px}
+.dp-why .ic{width:17px;height:18px}
+.dp-warning{font-size:14px;padding:11px 13px;border-radius:9px;margin-top:12px}
+.dp-warning p{color:inherit;margin:5px 0}
+.dp-warning .outline{font-size:13px;padding:6px 10px;min-height:36px;margin-top:4px}
+@media(max-width:420px){.dp-flock img{width:29px;height:36px}.dp-ticket strong{font-size:15px}.dp-sum{gap:6px}}

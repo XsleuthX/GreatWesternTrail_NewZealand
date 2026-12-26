@@ -1,10 +1,25 @@
 import {choices,cards} from './engine.js';
 import {posts,harbours} from './ports.js';
 import {rivalChoice} from './rival-policy.js';
-// This rival plays through the same action menu as a person. It never reads a draw stack.
+import {deliveryHint,preparationNote} from './delivery.js';
+
+export function hintFor(s,options=choices(s)){
+ const delivery=deliveryHint(s,options);
+ if(delivery)return delivery;
+ const option=generalChoice(s,options,true);
+ return preparationNote(s,option)||{option};
+}
+
 export function suggest(s,options=choices(s),plan){
- const planned=rivalChoice(s,options,plan);
- if(planned)return planned;
+ return rivalChoice(s,options,plan)||hintFor(s,options).option;
+}
+
+// Keep Rowan's scripted opposition and old unassigned AI seats reproducible.
+export function practiceRival(s,options=choices(s),plan){
+ return rivalChoice(s,options,plan)||generalChoice(s,options,false);
+}
+
+function generalChoice(s,options,planning){
  const p=s.players[s.actor??s.active], pending=s.pending[0]?.type;
  const breeds=[...new Set(p.hand.filter(k=>cards[k]?.breed>0))];
  const income=breeds.reduce((n,id)=>n+cards[id].breed,p.permCert+p.cert);
@@ -15,6 +30,7 @@ export function suggest(s,options=choices(s),plan){
  function utility(o,i){
    const [t,k]=o.id.split(':');
    if(t==='token'){
+     if(planning)return -100;
      if((pending==='income'||(!pending&&s.phase==='move'&&p.pos!=='start'))&&
        (spare||!desirable)&&k==='2')return 66;
      return -100;
@@ -23,7 +39,8 @@ export function suggest(s,options=choices(s),plan){
    if(k==='back'||k==='toggle')return -100;
    if(o.id==='back')return -40;
    if(o.id==='skip'||o.id==='port:skip')return 0;
-   if(t==='discard')return 20-value(k)+(p.hand.filter(x=>x===k).length>1?6:0);
+   if(t==='discard')return 20-value(k)+(p.hand.filter(x=>x===k).length>1?(planning?12:6):0);
+   if(planning&&t==='disc')return 20+({cert2:19,cert1:18,hand1:16,hand2:14,aux2a:12,aux2b:11,capacity:10,aux4a:9,aux3a:8,wool1:6,step:5}[k]||0);
    if(t==='disc')return 20+({hand1:16,hand2:14,cert2:13,cert1:12,aux2a:11,aux4a:9,aux3a:8,wool1:6,step:5}[k]||0);
    if(t==='start')return (s.actor%2?{F:22,A:18,B:14}:{A:22,D:12,F:14})[k]||0;
    if(t==='move'){
@@ -31,6 +48,11 @@ export function suggest(s,options=choices(s),plan){
      const pref={A:high&&p.workers.shepherd<3?11:1,B:p.pathfinder<12?7:3,C:high?6:1,
        D:p.workers.craftsman>1&&p.money>=4?6:2,E:p.money<4?6:1,
        F:p.money>=5&&s.sheepMarket.length?9:3,G:!desirable||p.money>4?7:3,H:high||!desirable?5:1};
+     if(planning){
+       if(options.some(other=>other.target===o.target&&other.cost<o.cost))return -100;
+       if(!p.harbourIds.includes('c'))pref.G=15;
+       if(p.pathfinder<12)pref.B=10;
+     }
      const weight=o.target==='Wellington'?(desirable||s.marker>=6?11:0):site?.owner===p.id?4:pref[site?.tile]??-9;
      return o.steps*1.65-o.cost+weight;
    }
@@ -41,7 +63,9 @@ export function suggest(s,options=choices(s),plan){
    if(t==='buy')return 12+(o.vp||0)+value(o.card)-.2*(o.cost||0);
    if(t==='build')return 15+(o.vp||0)-.25*(o.cost||0)+((i+s.round)%3)*.12;
    if(t==='hire')return 17-(o.cost||0)+((p.workers[k]||1)<2?2:0)+(k==='shepherd'&&p.workers.shepherd<3?7:k==='sailor'?2:0);
-   if(t==='aux')return k==='cert'&&!desirable?21:k==='path'&&p.pathfinder<16?14:k==='money'?12:6;
+   if(t==='aux')return k==='cert'&&(!desirable||planning&&p.cert+Number(o.id.split(':')[2])<=p.certLimit)?21:
+     planning&&k==='cycle'&&spare?18:k==='path'&&p.pathfinder<16?14:k==='money'?12:6;
+   if(planning&&t==='invest'&&s.bonusMarket[k][o.id.split(':')[2]]?.type==='cert')return 50;
    if(t==='invest')return 12+o.vp-.2*o.cost+(/certificate|Pathfinder/.test(o.label)?4:0);
    if(t==='place')return 10+(o.detail.includes('gold')?5:0)+(o.detail.includes('grass')?2:0)+o.vp;
    if(t==='endTurn')return 0;
@@ -49,6 +73,8 @@ export function suggest(s,options=choices(s),plan){
    if(t==='play')return cards[k]?.type==='objective'?-10:28;
    if(t==='gold')return 2;
    if(t==='local'){
+     if(planning&&k==='aux')return 20;
+     if(planning&&k==='wool'&&!spare&&income>=5)return -1;
      if(k==='wool'&&s.buildings[p.pos]?.tile==='H'&&income<13&&spare===0)return -3;
      if(k==='wool'&&s.buildings[p.pos]?.tile==='H'&&p.money>=5)return -3;
      if(k==='hire3'&&!high)return -5;

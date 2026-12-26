@@ -1,6 +1,6 @@
 import {cards,siteNames,newGame,choices} from './engine.js';
 import {posts} from './ports.js';
-import {suggest} from './practice.js';
+import {hintFor} from './practice.js';
 import {opening,tutorialSeed} from './lesson.js';
 import {practiceProgress} from './strategy.js';
 
@@ -89,8 +89,8 @@ const siteTips={
  G:'Use your sailors to reach a harbour and leave a step to upgrade it.',
  H:'Check the cost of removing a hazard. You earn its points and open up a faster path.'
 };
-function choose(s,options,lesson){
-  const p=s.players[0],base=suggest(s,options);
+function choose(s,options,lesson,base){
+  const p=s.players[0];
   if(!base)return options[0];
   // Subsequent trips introduce construction and investment when affordable.
   if(!s.pending.length&&s.phase==='move'&&p.trips>0&&s.finalBy===null&&
@@ -183,9 +183,11 @@ function advice(s,o){
 export function coach(s,lesson,options=choices(s)){
  if(!lesson||lesson.paused||s.actor!==0||s.phase==='end'||!options.length)return null;
  const step=opening[lesson.index],fixed=step&&options.find(o=>o.id===step.id);
- const option=fixed||choose(s,options,lesson);
+ const hint=!fixed&&hintFor(s,options);
+ const option=fixed||(hint.urgent?hint.option:choose(s,options,lesson,hint.option));
  const phase=s.finalBy!=null?'Final turn':s.pending[0]?.type==='firstDisc'?'Setup':s.phase==='first'?'First stop':s.players[0].pos==='Wellington'?'Wellington':s.phase==='move'?'A · Move':option.id==='endTurn'?'C · Refill':'B · Actions';
- return {...(fixed?step:advice(s,option)),option,phase,opening:!!fixed,total:opening.length};
+ const guidance=fixed?step:hint.title&&hint.option===option?hint:advice(s,option);
+ return {...guidance,option,phase,opening:!!fixed,total:opening.length};
 }
 export const reviews={
  delivery:{title:'First delivery complete',question:'Two Merinos and a Southdown each show 2 breeding. With no certificates, how much could you collect?',options:['£6','£4','£2'],correct:1,reason:'A Merino and a Southdown contribute 2 each. Keep the extra Merino in your hand for a later trip.'},

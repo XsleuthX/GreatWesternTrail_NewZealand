@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,act,choices} from './engine.js';
 import {tutorialGame,coach,afterChoice} from './coach.js';
-import {suggest} from './practice.js';
+import {practiceRival} from './practice.js';
 import {describeMove} from './moments.js';
 
 const pick=(s,id,seat=s.actor)=>choices(s,seat).find(o=>o.id===id);
@@ -18,7 +18,7 @@ test('Tutorial captions cover both sides through final scoring without modifying
   const seen=new Set();
   for(let i=0;i<600&&s.phase!=='end';i++){
     const opts=choices(s),rival=s.actor===1;
-    const o=rival?suggest(s,opts):coach(s,lesson,opts).option;
+    const o=rival?practiceRival(s,opts):coach(s,lesson,opts).option;
     const t=act(s,o.id),before=JSON.stringify([s,o,t]);
     const m=describeMove(s,o,t);
     assert.equal(JSON.stringify([s,o,t]),before);

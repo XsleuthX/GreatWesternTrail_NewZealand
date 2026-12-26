@@ -3,7 +3,8 @@ import {newGame,choices,act,score,cards} from './engine.js';
 import {harbours} from './ports.js';
 import {createWorld} from './world.js';
 import {createTable} from './table.js';
-import {suggest} from './practice.js';
+import {hintFor,practiceRival} from './practice.js';
+import {deliveryPanel,rideWarning} from './delivery-view.js';
 import {tutorialGame,coach,afterChoice,reviews,availableReviews,nextReview} from './coach.js';
 import {introduction,tutorialHeader,lessonPane,pinFocus,lessonFocus,quiz,notebook,finishLesson} from './tutorial-ui.js';
 import {connectRoom} from './network.js';
@@ -588,7 +589,7 @@ function stepBot(){
    return;
  }
  if(!isBot())return;
- const o=suggest(s,opts,plans[actor()]);
+ const o=practiceRival(s,opts,plans[actor()]);
  if(o)run(o,true);
  else tell('No available action. Try undoing the last turn.');
 }
@@ -609,7 +610,7 @@ function skipBot(){
  const original=actor(),turn=s.turn;
  for(let i=0;isBot()&&actor()===original&&s.turn===turn&&i<100;i++){
    const old=s,plan=plans[actor()];
-   const o=suggest(s,undefined,plan);if(!o)break;s=act(s,o.id);
+   const o=practiceRival(s,undefined,plan);if(!o)break;s=act(s,o.id);
    if(plan)planNotes=trackPlan(planNotes,old,o,s,plan).notes;
  }
  if(!isBot())aiPaused=false;
@@ -623,6 +624,7 @@ function select(o){
    world.preview?.(o.path);
    const stops=o.sea?o.path:[o.path[0],...o.stops];
    open(o.label,`<p>${esc(o.sea?o.detail:roadDetail(o))}</p><div class="route">${stops.map(k=>esc(o.sea?k.toUpperCase():titleOf(s,k))).join(' &nbsp;→&nbsp; ')}</div>
+     ${o.target==='Wellington'?rideWarning(s,o,!net):''}
      ${cmd('confirm',o.sea?'Confirm voyage':'Ride this route','next','solid')}`);
  }else run(o);
 }
@@ -905,8 +907,8 @@ document.addEventListener('click',e=>{
    case 'undo':if(!net&&!observingAI()&&!spectator)undo();return;
    case 'hint':{
      if(net||observingAI()||spectator)return;
-     const choice=suggest(s,opts);
-     if(choice)open('Suggested choice','<p>Select this action to proceed or close to compare your options.</p>'+actionHTML(choice));
+     const hint=hintFor(s,opts);
+     if(hint.option)open(hint.title||'Suggested choice',deliveryPanel(s,hint)+actionHTML(hint.option));
      return;
    }
    case 'pick':if(net||myTurn()){hide();select(opts[Number(id)])}return;

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {act,choices,newGame} from './engine.js';
-import {suggest} from './practice.js';
+import {practiceRival} from './practice.js';
 import {tutorialGame,coach,afterChoice} from './coach.js';
 import {opening} from './lesson.js';
 import {strategyView,strategyPick,strategyNote,strategyFinish,rowanInsight} from './strategy.js';
@@ -18,7 +18,7 @@ test('Every scoring route offers real legal decisions after the guided trip and 
      const note=strategyNote(s,lesson,options,tip);
      if(s.actor===1){
        assert.equal(note,'');assert.equal(pick,null);
-       const o=suggest(s,options),next=act(s,o.id);
+       const o=practiceRival(s,options),next=act(s,o.id);
        if(rowanInsight(s,o,next))insights++;
        s=next;
        continue;

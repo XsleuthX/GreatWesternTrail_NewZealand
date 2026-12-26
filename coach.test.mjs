@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {act,choices,score} from './engine.js';
-import {suggest} from './practice.js';
+import {practiceRival} from './practice.js';
 import {opening} from './lesson.js';
 import {tutorialGame,afterChoice,coach,nextReview} from './coach.js';
 
@@ -14,7 +14,7 @@ function simulate(branch){
    const tip=coach(s,l,options);
    if(s.actor===1){
      assert.equal(tip,null);
-     s=act(s,suggest(s,options).id);
+     s=act(s,practiceRival(s,options).id);
      continue;
    }
    const key=nextReview(s,l);

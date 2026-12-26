@@ -106,6 +106,10 @@ function snapshot(s,id,seat=0){
 export function strategyPick(s,lesson,options,tip){
  const id=lesson?.path,way=role(id);
  if(!way||lesson.paused||s.actor!==0||s.phase==='end'||tip?.opening)return null;
+ // Protect a threatened delivery. When a low post is still safe, the learner
+ // can use an auxiliary action or a market visit to advance their own goal.
+ const flexible=s.pending[0]?.type==='aux'||id==='shepherd'&&options.some(o=>o.id==='local:market');
+ if(tip?.urgent&&(!flexible||tip.sale?.best?.vp<0))return null;
  const p=s.players[0],job=way.job,late=s.finalBy!==null;
  let best=null;
  function offer(option,weight,why){
@@ -161,6 +165,8 @@ export function strategyPick(s,lesson,options,tip){
      }
    }
    if(id==='builder'){
+     if(o.id.startsWith('aux:money:')&&p.money<4)
+       offer(o,92,'Keep £4 available for two craftsman steps at the workshop.');
      if(o.id==='local:build')offer(o,77,'Check what the workshop can build for your current crew.');
      if(t==='build')offer(o,80+o.vp*4-cost,'This tile is worth '+o.vp+' VP. If it replaces a building, subtract the old tile’s points.');
      if(t==='place')offer(o,80+o.vp*5-cost+Number(o.detail.includes('gold')),'At this site the change is +'+o.vp+' building VP for £'+cost+'.');
