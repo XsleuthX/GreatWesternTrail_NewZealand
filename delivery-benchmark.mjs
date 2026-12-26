@@ -1,4 +1,4 @@
-// node delivery-benchmark.mjs [--start 0] [--seeds 12] [--json]
+// node delivery-benchmark.mjs [--start 0] [--seeds 12] [--spread] [--json]
 // Seat 0 always takes the same unplanned suggestion as the Hint button.
 // Each roster plays both layouts for every seed, in the game's rival order.
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import {suggest} from './practice.js';
 import {rivals} from './rivals.js';
 
 const {values}=parseArgs({options:{
-  start:{type:'string',default:'0'},seeds:{type:'string',default:'12'},json:{type:'boolean'}
+  start:{type:'string',default:'0'},seeds:{type:'string',default:'12'},json:{type:'boolean'},spread:{type:'boolean'}
 }});
 const start=Number(values.start),seeds=Number(values.seeds);
 assert.ok(Number.isInteger(start)&&start>=0&&Number.isInteger(seeds)&&seeds>0&&start+seeds<=2**32,
@@ -60,12 +60,15 @@ function summarize(games){
 }
 
 const games=[];
-for(let seed=start;seed<start+seeds;seed++){
+// Neighbouring seeds often give the same final neutral tile. Multiplying by
+// an odd constant samples distant seeds without repeating a 32-bit value.
+for(let i=start;i<start+seeds;i++){
+  const seed=values.spread?Math.imul(i,2654435761)>>>0:i;
   for(const shuffle of [false,true])for(const group of lineups)games.push(play(seed,shuffle,group));
 }
 if(values.json)console.log(JSON.stringify(games));
 else{
-  console.log('Hint seat, seeds '+start+'–'+(start+seeds-1)+'. Games with a zero post or the 1 + 3 pair can overlap.');
+  console.log('Hint seat, '+(values.spread?'spread indices ':'seeds ')+start+'–'+(start+seeds-1)+'. Games with a zero post or the 1 + 3 pair can overlap.');
   console.log('VP and trips are averages. Wins exclude ties. Ties count only shared first places.');
   console.table({
     '2 AI':summarize(games.filter(g=>g.count===2)),

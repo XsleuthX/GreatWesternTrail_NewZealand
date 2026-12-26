@@ -42,7 +42,7 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),fs=require('
    }
    assert.deepEqual(await saved(),before,'Viewing a hint must leave the turn untouched');
    await choice.click();
-   if(id.startsWith('move:'))await click('confirm');
+   if(choices(before).find(o=>o.id===id).path?.length>1)await click('confirm');
    const after=await saved();
    assert.deepEqual(after,JSON.parse(JSON.stringify(act(before,id))),'Apply exactly one legal option');
    return after;
@@ -59,6 +59,31 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),fs=require('
      localStorage.setItem('trail.nz.1.liveBoards','false');
    });
    await page.goto(url);
+   // On this layout G is in space D and B is at the last site. Hint should
+   // show the actual tiles, and preserve both sails for the upgrade at A.
+   const shuffled=act(newGame({names:['Taylor'],seed:0,shuffle:true}),'disc:aux2a');
+   await restore(shuffled);
+   await click('atlas');
+   const guide=await page.locator('#dialog .ref b').allTextContents();
+   assert.ok(guide.includes('G · Shipyard')&&guide.includes('B · Harbour office'));
+   await click('close');
+   await click('hint');
+   assert.deepEqual(await page.locator('.dp-route li b').allTextContents(),['G','H','B','Wellington']);
+   assert.equal(await page.locator('.dp-route img').count(),3);
+   await click('close');
+   await hint(/^start:D$/,[/harbour A/i]);
+   await hint(/^local:sail$/);
+   await hint(/^sail:a$/);
+   await hint(/^local:sail1$/);
+   await hint(/^upgrade:a$/);
+   assert.deepEqual((await hint(/^house:8$/)).players[0].harbourIds,['a']);
+   await page.setViewportSize({width:360,height:740});
+   await restore(act(newGame({names:['Taylor'],seed:1,shuffle:true}),'disc:aux2a'));
+   await hint(/^start:B$/,[/Suggested stops/i]);
+   await restore(play(newGame({names:['Taylor'],seed:1}),
+     'disc:aux2a','start:G','local:aux','aux:cert:1','endTurn'));
+   await hint(/^move:G-p(?:19|20)-H$/,[/1 saved certificate.*£4/i,/£2 more/,/£5/,/£1 short/]);
+   await page.setViewportSize({width:1280,height:800});
    await restore(fork);
    await page.locator('#panel [data-option="move:G-p19-H-Wellington"]').click();
    const warning=page.locator('#dialog .dp-warning');
@@ -94,6 +119,6 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),fs=require('
    await hint(/^post:sheep0$/,[/[−-]8\s*VP|lose 8\s*VP/i]);
    await place(-8,'sheep0');
    assert.deepEqual(errors,[]);
-   console.log('Wellington hints passed the certificate detour, safe delivery, pair penalty and forced zero post.');
+   console.log('Passed shuffled route previews, harbour approach, banked certificates and Wellington delivery checks.');
  }finally{await browser.close()}
 })();

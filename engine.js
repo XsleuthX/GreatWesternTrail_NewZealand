@@ -32,8 +32,11 @@ export const palette = ['#c24c37','#2973ad','#e5aa29','#ece4cb']
 const sites = [...'ABCDEFGH']
 export const siteNames = {
   A:'Hire workers', B:'Explore and sail', C:'Invest in bonuses', D:'Build on the trail',
-  E:'Shear sheep', F:'Buy market sheep', G:'Sail and trade', H:'Trade and clear hazards'
+  E:'Shear sheep', F:'Buy market sheep', G:'Sail and trade', H:'Trade and clear hazards',
+  B2:'Explore and use an auxiliary action or objective', C2:'Invest twice',
+  G2:'Sail twice', H2:'Clear hazards and use an auxiliary action or objective'
 }
+export const activeFace=(s,tile)=>s.flipped && siteNames[tile+'2'] ? tile+'2' : tile
 const stepTarget = n => n===3 ? 4 : 6
 // A lone rider plays for a score on the two-player markets. Turn order
 // always uses the actual number of players, with no dummy opponent.
@@ -194,14 +197,18 @@ for (const chain of boardTrace.paths) {
 }
 function location(s,key) {
   const b=s.buildings[key]
-  if (b) return b.owner<0 ? b.tile+' · '+siteNames[b.tile] : b.tile+' · '+s.players[b.owner].name
+  if (b) {
+    if (b.owner>=0) return b.tile+' · '+s.players[b.owner].name
+    const face=activeFace(s,b.tile)
+    return b.tile+(face===b.tile?'':' II')+' · '+siteNames[face]
+  }
   const h=s.hazards[key]
   if (h) return (h.type==='rock'?'Rockfall ':'Flood ')+key.at(-1)
   return key
 }
 // A physical bend costs nothing. A route bills each occupied stop in traversal
 // order. Different roads to the same destination can benefit different owners.
-export function routes(s,limit=s.players[s.active].steps,player=s.active) {
+export function routes(s,limit=s.players[s.active].steps,player=s.active,from=s.players[player].pos) {
   const p=s.players[player], found=[]
   function visit(key,path,stops,fees,money) {
     if (stops.length>=limit) return
@@ -219,7 +226,7 @@ export function routes(s,limit=s.players[s.active].steps,player=s.active) {
       visit(next,road,counted,charges,money-paid)
     }
   }
-  visit(p.pos,[p.pos],[],[],p.money)
+  visit(from,[from],[],[],p.money)
   return found.sort((a,b)=>a.steps-b.steps || a.cost-b.cost)
 }
 function routeChoices(s,p,n) {

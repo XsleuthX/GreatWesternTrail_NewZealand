@@ -1,7 +1,8 @@
-import {cards,routes} from './engine.js';
+import {cards,routes,activeFace} from './engine.js';
 import {posts,harbours} from './ports.js';
 import {deliveryOptions} from './score-preview.js';
 import {distances} from './rival-policy.js';
+import {itinerary,auxiliarySize,nextPort,objectivePlan} from './itinerary.js';
 
 const plural=(n,word)=>n+' '+word+(n===1?'':'s');
 const find=(opts,id)=>opts.find(o=>o.id===id);
@@ -56,6 +57,12 @@ const cycle='Draw first, then discard. Keep one of each valuable breed. The next
 const label=d=>d.q.label;
 const routeTo=(d,spend)=>'Aim for '+label(d)+(spend?' with '+plural(spend,'certificate'):'')+'.';
 const threshold=sale=>sale.goal?'You need £'+sale.gap+' more in sale value for '+label(sale.goal)+'.':'Look for a different breed or open a foreign post.';
+function certificatePlan(p,sale,cash,size){
+  const two=size>=2&&p.aux[2]>=2&&cash>=4&&sale.gap>=2&&p.cert+2<=p.certLimit;
+  const n=two?2:1,gap=sale.gap-n;
+  const after=gap>0?' Still £'+gap+' short. Look for a different breed.':'';
+  return 'Pay £'+(2*n)+' for '+plural(n,'certificate')+' to reach £'+(sale.limit+n)+'.'+after;
+}
 
 // Explain choices that set up later trips even when there is no sale yet.
 export function preparationNote(s,option){
@@ -134,15 +141,22 @@ function prepStop(s,p,opts,sale){
   const canBuy=p.aux[2]&&p.cert<p.certLimit;
   const rate=o=>{
     const b=s.buildings[o.target],tile=b?.owner<0?b.tile:'';
-    const printed=['C','E',s.flipped?'H':'G'].includes(tile);
+    const printed=auxiliarySize(s,p,o.target);
     const certificate=canBuy&&p.money-o.cost>=2;
     // Stop early enough to keep another chance to improve before the sale.
     return (certificate?10:0)+(printed?1:0)+(tile==='G'&&!p.harbourIds.includes('c')?3:0)-o.cost-o.steps*1.3;
   };
   const stop=stops.sort((a,b)=>rate(b)-rate(a))[0];
   if(!stop||s.finalBy!=null)return;
+  const face=activeFace(s,s.buildings[stop.target]?.tile),port=nextPort(p);
+  if(port&&['G','G2','B'].includes(face)){
+    const action='Use the local sailing action to work toward harbour '+port.toUpperCase()+'.';
+    const goal=post('sea-'+port);
+    return tip(stop,'Open another delivery route',action,
+      'A storehouse there opens a sheep post at £'+goal.n+'. '+(face==='G'?'G also has a printed auxiliary action.':'Taking the alternative auxiliary action gives up sailing.'),sale,true);
+  }
   const buy=canBuy&&p.money-stop.cost>=2;
-  const action=buy?'Take a certificate for £2 here.':'Use the draw and discard auxiliary action if available.';
+  const action=buy?certificatePlan(p,sale,p.money-stop.cost,auxiliarySize(s,p,stop.target)):'Use the draw and discard auxiliary action if available.';
   const reason=buy?'The auxiliary action adds a certificate to your board. Spend it at Wellington for +£1.':cycle;
   return tip(stop,'Stop before Wellington',threshold(sale)+' '+action,reason,sale,true);
 }
@@ -152,8 +166,8 @@ export function deliveryHint(s,opts){
   if(!opts.length||s.phase==='end')return;
   if(kind==='firstDisc')return tip(find(opts,'disc:aux2a'),'Unlock certificates',
     'Release this disc to buy certificates at later stops. You keep your starting cash.',train);
-  if(kind==='start')return tip(opts.find(o=>s.buildings[o.target]?.tile==='B'),'Start at the harbour office',
-    'Sail toward harbour A. A storehouse there opens a sheep post at 5.','The ship must reach a harbour and spend one more step to open it.');
+  if(kind==='start')return itinerary(s,p,opts,forecast(s,p));
+  if(kind==='objective')return objectivePlan(s,p,opts);
   if(kind==='income'||kind==='deliver'||kind==='postDisc'){
     if(e.wool||kind==='postDisc'&&post(e.post)?.wool)return;
     const sale=forecast(s,p);
@@ -161,8 +175,11 @@ export function deliveryHint(s,opts){
     return kind==='income'?atSale(s,p,opts,sale):destination(s,p,opts,sale);
   }
   if(kind==='sail'||kind==='remote'){
-    const port=['a','c'].find(k=>!p.harbourIds.includes(k));
+    const port=nextPort(p);
     if(!port||p.houses>=10||s.finalBy!=null)return;
+    if(port==='y'&&p.money>=5&&find(opts,'upgrade:v'))
+      return tip(find(opts,'upgrade:v'),'Pick up points on the way to Y',
+        'Pay £2 at harbour V for 2 VP and a Kōtare if one is left.','V is on the route to Y. The bird can help advance Pathfinder on a later turn.');
     const steps=distances[port],q=post('sea-'+port);
     const go=find(opts,'upgrade:'+port)||opts.filter(o=>o.id.startsWith('sail:')&&steps[o.target]<steps[p.ship])
       .sort((a,b)=>steps[a.target]-steps[b.target])[0];
@@ -170,7 +187,25 @@ export function deliveryHint(s,opts){
       'A storehouse opens the route. You still need to meet the post value when selling sheep.');
   }
   const move=kind==='ride'||!e&&s.phase==='move';
-  const wellington=move&&cheapest(opts.filter(o=>o.target==='Wellington'));
+  const moves=move&&opts.filter(o=>o.id.startsWith('move:'));
+  const wellington=move&&cheapest(moves.filter(o=>o.target==='Wellington'));
+  if(move&&s.finalBy==null&&!wellington&&!opts.some(o=>o.id.startsWith('play:')&&cards[o.card]?.type==='action'))
+    return itinerary(s,p,moves,forecast(s,p));
+  if(!e&&!move&&s.finalBy==null){
+    const sail=opts.find(o=>o.id.startsWith('local:sail'));
+    const port=nextPort(p);
+    if(sail&&port)return tip(sail,'Sail toward harbour '+port.toUpperCase(),
+      'Use the printed sail while it is available. Reserve one sailing step to open the harbour.',
+      'Taking an alternative auxiliary action first would give up the building’s local actions.');
+    if(find(opts,'local:path')&&p.pathfinder<16)return tip(find(opts,'local:path'),'Advance on Pathfinder',
+      'Take the printed steps before you leave.','Pathfinder earns points and can extend your movement on future trips.');
+    const clear=find(opts,'local:hazard');
+    // Keep £2 for a certificate when H II offers both actions and the sale
+    // is at risk. Otherwise collect the hazard before spending on a bonus.
+    if(clear&&(!find(opts,'local:aux')||p.money<7)&&(!find(opts,'auxiliary')||forecast(s,p)?.best?.q.n>3))
+      return tip(clear,'Earn points for clearing the road','Take the hazard tile and its printed points.',
+        'Rockfalls can add a Sheepdog for certificates. Floods can add a Ferry for cash.');
+  }
   const aux=kind==='aux'||!e&&s.phase==='action'&&(find(opts,'local:aux')||find(opts,'auxiliary'));
   if(!wellington&&!aux)return;
   const sale=forecast(s,p,wellington?.cost||0);
@@ -178,6 +213,9 @@ export function deliveryHint(s,opts){
   const weak=fallback(sale.best),short=weak||sale.gap===1;
   if(wellington){
     if(opts.some(o=>o.id.startsWith('play:')&&cards[o.card]?.type==='action'))return;
+    if(s.marker===6&&s.bonusMarket[6][2]&&s.finalBy==null&&sale.best.vp>=0)
+      return tip(wellington,'Claim the market token',routeTo(sale.best,sale.spend),
+        'One bonus space remains. Completing this delivery takes the 5 VP token and triggers the last turns.',sale,true);
     if(weak){
       const prep=prepStop(s,p,opts,sale);
       if(prep)return prep;
@@ -189,10 +227,9 @@ export function deliveryHint(s,opts){
         const stop=cheapest(opts.filter(o=>o.id.startsWith('move:')&&o.target!=='Wellington'));
         if(stop)return tip(stop,'Avoid a final loss','Stop here on your last turn. Riding to Wellington would cost '+(-sale.best.vp)+' VP at the best available post.',rules,sale,true);
       }
-      if(!p.harbourIds.includes('c')&&s.finalBy==null&&sale.best.vp<=0){
-        const yard=cheapest(opts.filter(o=>s.buildings[o.target]?.tile==='G'));
-        if(yard)return tip(yard,'Prepare a foreign delivery','Use the two sailing actions at G to work toward a new sheep post.',
-          'Harbour A opens a post at 5. Harbour C opens a post at 7.',sale);
+      if(s.finalBy==null&&s.marker<6){
+        const plan=itinerary(s,p,moves,sale);
+        if(plan&&plan.option.target!=='Wellington')return plan;
       }
     }
     return tip(wellington,'Plan your Wellington sale',routeTo(sale.best,sale.spend)+' '+(sale.best.vp<0?explainLoss(sale.best):'Check the post before you collect.'),distinct,sale,weak);
@@ -209,5 +246,5 @@ export function deliveryHint(s,opts){
   if(!action)return;
   const add=e?certificate:buy;
   return tip(action,add?'Add to your sale':'Look for another breed',threshold(sale)+' '+
-    (add?'Use the certificate action here.':'Draw and discard to look for a stronger flock.'),add?train:cycle,sale,weak);
+    (add?certificatePlan(p,sale,p.money,e?e.n:auxiliarySize(s,p,p.pos)):'Draw and discard to look for a stronger flock.'),add?train:cycle,sale,weak);
 }

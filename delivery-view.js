@@ -1,6 +1,6 @@
 import {cards} from './engine.js';
 import {forecast} from './delivery.js';
-import {cmd,esc,icon,photo} from './ui.js';
+import {cmd,esc,icon,photo,tileOf,titleOf} from './ui.js';
 
 const points=n=>(n<0?'−'+Math.abs(n):n>0?'+'+n:'0')+' VP';
 function ticket(d,caption){
@@ -19,17 +19,32 @@ function arithmetic(p,sale){
  });
  const certificates=sale.spend+p.permCert;
  const note=[p.permCert&&p.permCert+' permanent',sale.spend&&sale.spend+' temporary'].filter(Boolean).join(' + ');
+ const reserve=p.cert-sale.spend;
  const duplicates=p.hand.filter(id=>cards[id]?.breed).length>faces.length;
  return `<div class="dp-sum"><div class="dp-flock">${faces.join('')||'No sheep'}</div>
    ${certificates?'<span>+ '+icon('certificate')+certificates+'</span>':''}
    <strong>= £${sale.income}</strong></div>
-   <small class="dp-caption">${duplicates?'Duplicates count once':'One of each breed'}${note?' · '+note:' · No certificates used'}</small>`;
+   <small class="dp-caption">${duplicates?'Duplicates count once':'One of each breed'}${note?' · '+note:reserve?'':' · No certificates used'}</small>
+   ${reserve?'<div class="dp-bank">'+icon('certificate')+' With '+reserve+' saved certificate'+(reserve===1?'':'s')+' · £'+sale.limit+' maximum</div>':''}`;
+}
+
+function routePreview(s,trail){
+ const steps=trail.map((site,i)=>{
+   const tile=tileOf(s,site),name=titleOf(s,site),last=site==='Wellington';
+   const face=s.buildings[site]?.tile;
+   const label=last?'Wellington':face?face+(face!==tile?' II':''):name;
+   const art=last?icon('boat'):photo(s.hazards[site]?.type||tile);
+   return `<li title="${esc(name)}" aria-label="${i?'Later':'Now'} · ${esc(name)}">
+     ${art||icon('home')}<b>${esc(label)}</b></li>`;
+ });
+ return `<div class="dp-route"><small>Suggested stops <span>Recheck after each refill</span></small>
+   <ol>${steps.join('')}</ol></div>`;
 }
 
 export function deliveryPanel(s,hint){
  if(!hint.title)return '<p>Select this action to proceed or close to compare your options.</p>';
  const sale=hint.sale,p=s.players[s.actor??s.active];
- let plan='';
+ let plan=hint.trail?routePreview(s,hint.trail):'';
  if(sale?.best){
    const {best,list,current,goal,now,income}=sale;
    const loss=list.find(d=>d.vp<0&&d!==best);
@@ -38,7 +53,8 @@ export function deliveryPanel(s,hint){
      setting?ticket(current,'At £'+now):loss?ticket(loss,'Alternative'):'';
    plan=arithmetic(p,sale)+`<div class="dp-posts">${ticket(best,'At £'+income)}${second}</div>`;
  }
- return `<section class="delivery-plan">${plan}<p>${esc(hint.body)}</p>
+ const warning=hint.closing?'<div class="dp-warning">One bonus space remains. If another rider fills it, you have one last turn.</div>':'';
+ return `<section class="delivery-plan">${plan}${warning}<p>${esc(hint.body)}</p>
    <div class="dp-why">${icon('book')}<span>${esc(hint.why)}</span></div></section>`;
 }
 

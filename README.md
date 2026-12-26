@@ -53,6 +53,10 @@ Drag to pan, scroll or pinch to zoom, and use the target icon to follow the acti
 
 ## Learn to plan a delivery
 
+Press **?** when choosing your starting building or planning a ride. **Suggested stops** shows a possible route to Wellington with the current tile faces. The highlighted tile is the next move. Only that choice is made when you confirm. Ask again after a refill, a new building or the change to side II.
+
+On a shuffled trail, look for B and G. G offers two sails, enough to reach harbour A from the dock and upgrade it with one sailor. B offers a sail alongside Pathfinder until the tiles flip. Storehouses at A and C open sheep posts at 5 and 7. Releasing storehouses 9 and 10 together gives a permanent certificate. Later, harbour Y offers 8 VP for a sheep sale of at least £13 and £4 transport.
+
 On your turn, press **?** beside the bonus market to ask for a hint. Near Wellington the hint shows one card per breed, your certificates, the sale value and the points at the available posts. A risky ride also shows a warning before you confirm. Choose **Plan delivery** to see another option without spending a turn.
 
 For example, suppose you have already delivered to local post 1. Your different breeds add up to £5 and you have no overseas post open. Taking post 3 would complete the pair and cost 3 VP. If you have unlocked the certificate action, stop before Wellington and pay £2 for a certificate. Spend it at the sale to reach £6 and use local post 6 if it is still open.
@@ -116,6 +120,8 @@ npm test
 For the optional Chrome integration tests, install Playwright with `npm install --no-save --package-lock=false playwright`. Set `CHROME_PATH` to your browser executable if it differs from the Windows default. Run `npm run test:browser`. Tests use disposable profiles and write screenshots to `playtest/`.
 
 Run `npm run test:delivery` to play 240 games with a player following Hint against every pair and trio of AI rivals on fixed and shuffled layouts. Use `node delivery-benchmark.mjs --start 24 --seeds 12` to try another set of deals. The report separates the zero post and 1 + 3 penalties and checks the score of every finished game.
+
+Run `node delivery-benchmark.mjs --spread --start 100 --seeds 48` for 960 games with widely spaced seeds. This covers all eight possible locations for B on the shuffled boards. The planner in `itinerary.js` checks reachable legs, fees and visible opportunities. It recalculates from the table at each decision without looking at future draws.
 
 - `engine.js`, `actions.js` and `ports.js` implement legal choices, costs, deliveries and scoring.
 - `lesson.js`, `coach.js` and `tutorial-ui.js` provide the opening, adaptive tips and notebook. The tutorial uses the normal rules.

@@ -1,5 +1,5 @@
 import art from './.art.json';
-import {cards} from './engine.js';
+import {cards,activeFace} from './engine.js';
 import {designActions,privateTiles} from './actions.js';
 import {harbours,posts,masters} from './ports.js';
 
@@ -48,7 +48,7 @@ export const neutral={
 };
 export function tileOf(s,id){
   const tile=s.buildings?.[id]?.tile||id;
-  return (s.flipped&&neutral[tile+'2'])?tile+'2':tile;
+  return activeFace(s,tile);
 }
 export function titleOf(s,id){
   const key=tileOf(s,id);
@@ -81,7 +81,7 @@ const block=(name,content)=>`<h3>${esc(name)}</h3>${content}`;
 export function atlas(s){
  return block('Neutral buildings',Object.keys(s.buildings).filter(id=>neutral[tileOf(s,id)]).sort().map(id=>{
   const k=tileOf(s,id);
-  return `<div class="ref">${photo(k)}<div><b>${id} · ${neutral[k][0]}</b><p>${neutral[k][1]}</p></div></div>`;
+  return `<div class="ref">${photo(k)}<div><b>${s.buildings[id].tile} · ${neutral[k][0]}</b><p>${neutral[k][1]}</p></div></div>`;
  }).join(''))+block('Private buildings',s.privateSet.map(k=>{
    const tile=privateTiles[k];
    return `<div class="ref">${photo(k)}<div><b>${esc(k)} · ${tile.crafts} ${tile.crafts===1?'craftsman':'craftsmen'} · ${tile.vp} VP${tile.fee?' · £'+tile.fee+' fee':''}</b><p>${esc(designActions[k])}</p></div></div>`;

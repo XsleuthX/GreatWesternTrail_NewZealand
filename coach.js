@@ -1,4 +1,4 @@
-import {cards,siteNames,newGame,choices} from './engine.js';
+import {cards,activeFace,newGame,choices} from './engine.js';
 import {posts} from './ports.js';
 import {hintFor} from './practice.js';
 import {opening,tutorialSeed} from './lesson.js';
@@ -87,7 +87,9 @@ const siteTips={
  E:'Turn a high wool value into cash before the sheep market.',
  F:'Look for a breed missing from your flock. New cards enter circulation after a reshuffle.',
  G:'Use your sailors to reach a harbour and leave a step to upgrade it.',
- H:'Check the cost of removing a hazard. You earn its points and open up a faster path.'
+ H:'Check the cost of removing a hazard. You earn its points and open up a faster path.',
+ B2:'Advance Pathfinder twice. Choose between an auxiliary action and an objective.',
+ G2:'Both sailing actions now use your crew size. Save the last step for an upgrade.'
 };
 function choose(s,options,lesson,base){
   const p=s.players[0];
@@ -109,9 +111,9 @@ function advice(s,o){
  const topic=topicFor(s,o);
  const skill=(title,body,why=topics[topic][1])=>({title,body,why});
  if(t==='move'){
-   const label=o.target==='Wellington'?'Wellington':where?.owner===-1?where.tile+' · '+siteNames[where.tile]:where?'Building '+where.tile:o.label;
+   const label=where?.owner>=0?'Building '+where.tile:o.label;
    const cost=o.cost?'£'+o.cost+' in fees':'no fees';
-   const purpose=o.target==='Wellington'?'Prepare a sale using different breeds.':where?.owner===-1?siteTips[where.tile]:where?.owner===0?'Your own building gives access to its local actions.':'You can take one auxiliary action here.';
+   const purpose=o.target==='Wellington'?'Prepare a sale using different breeds.':where?.owner===-1?siteTips[activeFace(s,where.tile)]||siteTips[where.tile]:where?.owner===0?'Your own building gives access to its local actions.':'You can take one auxiliary action here.';
    return skill('Ride to '+label,short(o.steps,'step')+' and '+cost+'. '+purpose,
     'This path counts '+o.stops.map(id=>s.buildings[id]?.tile||id).join(' → ')+'. '+topics.route[1]);
  }

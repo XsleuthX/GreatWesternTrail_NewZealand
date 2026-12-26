@@ -165,8 +165,10 @@ export function strategyPick(s,lesson,options,tip){
      }
    }
    if(id==='builder'){
-     if(o.id.startsWith('aux:money:')&&p.money<4)
+     if(o.id.startsWith('aux:money:')&&p.money<=4)
        offer(o,92,'Keep £4 available for two craftsman steps at the workshop.');
+     if(o.id==='local:discard'&&s.buildings[p.pos]?.tile==='D'&&p.money<4&&p.workers.craftsman>=2)
+       offer(o,86,'Trade the English Leicester before building so you can afford more craftsman steps.');
      if(o.id==='local:build')offer(o,77,'Check what the workshop can build for your current crew.');
      if(t==='build')offer(o,80+o.vp*4-cost,'This tile is worth '+o.vp+' VP. If it replaces a building, subtract the old tile’s points.');
      if(t==='place')offer(o,80+o.vp*5-cost+Number(o.detail.includes('gold')),'At this site the change is +'+o.vp+' building VP for £'+cost+'.');
