@@ -1,0 +1,15 @@
+.lesson-compare{margin:6px 0 9px;border:1px solid #d5c69f;border-radius:8px;background:#fff9ea;color:#2f473c;font-size:13px;line-height:1.42}
+.lesson-compare>summary{margin:0;color:#235945;letter-spacing:0;text-transform:none;font-size:13px;padding:8px 11px;border-radius:8px}
+.lesson-compare>summary:hover,.lesson-compare>button:hover{background:#efe8d1}
+.lesson-compare[open]>summary{border-bottom:1px solid #ded5b7}
+.lc-choices{display:grid;gap:8px;padding:10px 11px 8px}
+.lc-choices>div{padding-left:9px;border-left:3px solid #53845c}
+.lc-choices>div+div{border-color:#b27739}
+.lc-choices b{font-size:13px;color:#214f41}
+.lesson-compare .lc-choices p{margin:1px 0 0;font-size:13px;line-height:1.42}
+.lesson-compare .lc-note{margin:0 11px 10px;color:#685433;font-size:13px;line-height:1.42}
+.lesson-compare>button{display:flex;justify-content:space-between;gap:10px;text-align:left;width:100%;padding:9px 11px;color:#225944;border-top:1px solid #ded5b7;border-radius:0 0 8px 8px;font-size:13px;overflow-wrap:anywhere}
+.lesson-compare>button span{font-size:16px;line-height:1}
+.lc-picker{display:flex;align-items:center;gap:8px;padding:8px 10px 0;font-size:12px;font-weight:600}
+.lc-picker select{min-width:0;flex:1;font-size:12px;margin:0;padding:6px 4px}
+@media(max-height:650px){.lesson-compare>summary{padding:6px 9px}}

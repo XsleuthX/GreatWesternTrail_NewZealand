@@ -22,6 +22,10 @@ import {tokenGuide,tokenHint} from './token-guide.js';
 import {helpLink,enhanceComponents,decorateInspection} from './piece-help.js';
 import {clearTable,showTable} from './board-choice.js';
 import {seatStrip,playersView} from './player-view.js';
+import {rivals,rosterHTML,trackPlan,planBadge,plansHTML,marginHTML} from './rivals.js';
+import {turnStatus,turnHTML,turnHelp} from './turn-track.js';
+import {previewHTML,decoratePreviews} from './score-preview.js';
+import {compareHTML} from './compare.js';
 const $=id=>document.getElementById(id);
 const app=$('app'),modal=$('dialog'),notice=$('notice');
 const read=(key,fallback=null)=>{try{return JSON.parse(localStorage.getItem('trail.nz.1.'+key))??fallback}catch{return fallback}};
@@ -33,7 +37,7 @@ let lesson=null,tip=null,playThrough=false,botResult=null,submitted=null;
 let lastFilm=null,boardTimer,arrive=null,reviewing=false,autoBoards=read('autoBoards',true);
 let liveBoards=read('liveBoards',true),clips=[],guideStack=[],restoreFocus=null;
 let openHand=false,pinned=null,following=false,spectator=false,pace='normal',aiPaused=false,aiReview=null;
-const rivals=['Rowan','Hazel','Finn','Bea'];
+let plans=[],planNotes={};
 const openOption=(checked=false)=>`<label class="tick open-mode"><input name="openHand" type="checkbox" ${checked?'checked':''}><span><b>Open hands</b><small>Everyone can inspect every hand, player board and token. Draw piles stay face down.</small></span></label>`;
 const followBoards=()=>lesson?autoBoards:liveBoards;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -128,6 +132,7 @@ function home(){
   clearTimeout(boardTimer);clearTable();stopBoard();lastFilm=arrive=null;clips=[];reviewing=false;
   cancelEffects();playThrough=false;botResult=submitted=null;
   openHand=following=spectator=aiPaused=false;pinned=aiReview=null;pace='normal';
+  plans=[];planNotes={};
   clearTimeout(aiTimer);net?.close();net=remote=null;
   world?.dispose();world=null;busy=false;manualSea=null;
   s=null;lesson=null;tip=null;hide();history=[];app.classList.remove('busy');
@@ -158,7 +163,7 @@ function setup(type){
     ${online&&location.hostname.endsWith('.github.io')?'<p class="fine">This site hosts the game only. For a shared room, enter the secure address of a <a href="https://github.com/XsleuthX/GreatWesternTrail_NewZealand#online-rooms" target="_blank" rel="noopener noreferrer">room server</a>.</p>':''}
     <p>${online?'Host a table or join a friend. Everyone needs the same running game server.':practice?'Play against up to three opponents, or watch four AIs play a complete game.':'Share this screen. With private hands, the next player reveals their flock after each handoff.'}</p>
     ${practice?`<label>Computer players<select name="aiCount">${rivals.map((_,i)=>`<option value="${i+1}">${i===3?'4 AIs · Watch a game':'You + '+(i+1)+' AI'+(i?'s':'')}</option>`).join('')}</select></label>
-    <p id="lineup" class="fine"></p>`:''}
+    ${rosterHTML()}`:''}
     <label>${online||practice?'Your name':'First runholder'}<input name="name" maxlength="22" required value="${esc(read('name',practice?'You':'Player 1'))}"></label>
     ${practice?`<label>AI pace<select name="aiPace"><option value="normal">Normal · Automatic</option><option value="slow">Slow · Time to read each action</option><option value="step">Step by step · Wait for me</option></select></label>`:''}
     ${online?`<label>Room server<input name="url" required value="${esc(read('roomUrl',serverDefault))}" placeholder="wss://your-server/play"></label>
@@ -174,11 +179,16 @@ function setup(type){
   function refresh(e){
     form.querySelectorAll('[data-seat]').forEach(label=>label.hidden=+label.dataset.seat>+fields.count.value);
     if(practice){
-      const count=Number(fields.aiCount.value),watch=count===4;
-      $('lineup').textContent=rivals.slice(0,count).join(' · ')+(watch?' · Spectator mode':'');
+      const roster=[...form.querySelectorAll('[name=opponent]')];
+      if(!e||e.target===fields.aiCount)roster.forEach((el,i)=>el.checked=i<Number(fields.aiCount.value));
+      if(e?.target.name==='opponent'){
+        if(!roster.some(el=>el.checked))e.target.checked=true;
+        fields.aiCount.value=roster.filter(el=>el.checked).length;
+      }
+      const watch=Number(fields.aiCount.value)===4;
       fields.name.disabled=fields.name.parentElement.hidden=watch;
       form.querySelector('[type="submit"]').firstChild.textContent=watch?'Watch game':'Start game';
-      if(e?.target===fields.aiCount&&!fields.openHand.dataset.edited)fields.openHand.checked=watch;
+      if((e?.target===fields.aiCount||e?.target.name==='opponent')&&!fields.openHand.dataset.edited)fields.openHand.checked=watch;
       if(e?.target===fields.openHand)fields.openHand.dataset.edited='yes';
     }
     if(online)for(const field of [fields.count,fields.openHand,fields.shuffle]){
@@ -188,7 +198,7 @@ function setup(type){
   form.addEventListener('input',refresh);refresh();
   form.onsubmit=ev=>{
     ev.preventDefault();
-    const d=Object.fromEntries(new FormData(form));
+    const fields=new FormData(form),d=Object.fromEntries(fields);
     const name=d.name?.trim()||'Player 1',count=+d.count||2,shuffle=!!d.shuffle,openHand=!!d.openHand;
     const spectator=practice&&+d.aiCount===4;
     if(!spectator)write('name',name);
@@ -199,9 +209,11 @@ function setup(type){
       join(url.href,d.room.trim()?{type:'join',name,room:d.room.trim().toUpperCase()}:{type:'create',name,count,shuffle,openHand});
       return;
     }
-    const names=practice?[...(spectator?[]:[name]),...rivals.slice(0,+d.aiCount)]:[name,...Array.from({length:count-1},(_,i)=>d['name'+(i+2)].trim()||'Player '+(i+2))];
+    const chosen=rivals.filter(r=>fields.getAll('opponent').includes(r.id));
+    const names=practice?[...(spectator?[]:[name]),...chosen.map(r=>r.name)]:[name,...Array.from({length:count-1},(_,i)=>d['name'+(i+2)].trim()||'Player '+(i+2))];
+    const plans=practice?[...(spectator?[]:[null]),...chosen.map(r=>r.id)]:[];
     const seed=crypto.getRandomValues(new Uint32Array(1))[0];
-    loadLocal({mode:type,state:newGame({names,shuffle,seed}),spectator,openHand,pace:d.aiPace});
+    loadLocal({mode:type,state:newGame({names,shuffle,seed}),spectator,openHand,pace:d.aiPace,plans});
   };
 }
 function join(url,request){
@@ -245,6 +257,7 @@ function join(url,request){
 function loadLocal(save,resuming=false){
   hide();s=save.state;mode=save.mode;lesson=save.lesson??null;tip=null;history=[];
   openHand=!!save.openHand;spectator=mode==='practice'&&!!save.spectator;
+  plans=save.plans??[];planNotes=save.planNotes??{};
   pace=save.pace||'normal';aiPaused=!!save.aiPaused;aiReview=save.aiReview??null;botResult=save.botResult??null;
   pinned=save.pinned??null;following=openHand&&(save.following??true);
   lastFilm=recoverMove(save.replay,s,openHand?save.replay?.before.actor:seat());
@@ -255,7 +268,7 @@ function loadLocal(save,resuming=false){
 }
 function persist(){
  const replay=(lesson||observingAI())&&lastFilm?{before:lastFilm.before,option:lastFilm.option}:undefined;
- if(!net&&!write(lesson?'tutorial':'save',{mode,state:s,lesson,replay,openHand,spectator,pace,aiPaused,aiReview,botResult,pinned,following}))tell('Storage is unavailable. Keep this tab open to continue playing.');
+ if(!net&&!write(lesson?'tutorial':'save',{mode,state:s,lesson,replay,openHand,spectator,pace,aiPaused,aiReview,botResult,pinned,following,plans,planNotes}))tell('Storage is unavailable. Keep this tab open to continue playing.');
 }
 function mount(){
   app.innerHTML=`<main class="game${lesson?' tutorial':''}${openHand?' open-table':''}">
@@ -333,7 +346,7 @@ function actionHTML(o,index=opts.indexOf(o)){
   const go=o.id==='endTurn'||o.id.startsWith('reveal:')&&!o.id.includes('toggle');
   const detail=o.id.startsWith('move:')?roadDetail(o):o.detail;
   return `<button class="choice ${go?'go':''}${tip?.option===o?' recommended':''}" data-do="pick:${index}" data-option="${esc(o.id)}">
-    ${pic}<span>${esc(o.label)}${detail?'<small>'+esc(detail)+'</small>':''}</span>${icon(go?'check':'next')}</button>`;
+    ${pic}<span>${esc(o.label)}${detail?'<small>'+esc(detail)+'</small>':''}${previewHTML(s,o,seat())}</span>${icon(go?'check':'next')}</button>`;
 }
 function optionList(options=opts){
  const sets=new Map();
@@ -351,7 +364,8 @@ function optionList(options=opts){
 function guidedOptions(){
  const rest=opts.filter(o=>o!==tip.option);
  const alternatives=rest.length?`<details class="others" ${tip.opening?'':'open'}><summary>Other choices (${rest.length})</summary>${optionList(rest)}</details>`:'';
- return `${lessonPane(tip)}<div class="recommendedLabel">${icon('star')}Suggested action</div>${actionHTML(tip.option)}${componentLink()}${strategyNote(s,lesson,opts,tip)}${alternatives}`;
+ const comparison=compareHTML(s,lesson,opts,tip);
+ return `${lessonPane(tip)}<div class="recommendedLabel">${icon('star')}Suggested action</div>${actionHTML(tip.option)}${comparison}${componentLink()}${strategyNote(s,lesson,opts,tip,!!comparison)}${alternatives}`;
 }
 function componentLink(){
  const has=re=>opts.some(o=>re.test(o.id));
@@ -418,15 +432,22 @@ function viewPlayer(id,follow=false){
  following=follow;pinned=follow?null:id;
  if(observingAI()&&!follow&&pace!=='step')aiPaused=true;
  if(lesson&&watching()&&!follow&&playThrough){
-   playThrough=false;$('panel').innerHTML=observePanel(s,lesson,false,null,openHand);
+   playThrough=false;$('panel').innerHTML=turnStrip()+observePanel(s,lesson,false,null,openHand);
  }
  drawView();if(observingAI())drawAI();
  persist();queueBot();
 }
+function currentTurn(){
+ return turnStatus(s,opts,{review:!!aiReview||!!(watching()&&lesson.rowan?.done),
+   showChoices:myTurn()||openHand&&!net});
+}
+const turnStrip=()=>s.phase==='end'&&!watching()&&!aiReview?'':turnHTML(currentTurn());
 function drawAI(){
  const who=s.players[onStage()];
- $('panel').innerHTML=practicePanel(who,botResult,pace,aiPaused,aiReview,
-   s.phase==='end'?'See final scores':isBot()?'Watch '+player().name:'Take my turn',spectator);
+ const plan=plans[who.id],intro=rivals.find(r=>r.id===plan)?.route;
+ $('panel').innerHTML=turnStrip()+practicePanel(who,botResult,pace,aiPaused,aiReview,
+   s.phase==='end'?'See final scores':isBot()?'Watch '+player().name:'Take my turn',spectator,
+   planBadge(s,who.id,plan,planNotes),intro);
 }
 function render(move=null,showing=false){
  if(!world||!s)return;
@@ -444,7 +465,10 @@ function render(move=null,showing=false){
  const local=s.buildings[p.pos],title=s.prompt||titleOf(s,p.pos);
  const localStop=s.phase==='action'&&!pending()&&local&&!s.closed;
  const heading=localStop&&local.owner<0?local.tile+' · '+titleOf(s,p.pos):title.split(' · ')[0];
- const subhead=localStop&&local.owner<0?'Choose local actions or one auxiliary action.':title.split(' · ').slice(1).join(' · ')||'Choose an available action.';
+ const subhead=localStop&&local.owner<0?
+   opts.some(o=>o.id==='auxiliary')?'Use local actions in any order or take one auxiliary action.':
+     opts.some(o=>o.id.startsWith('local:'))?'Use another available action or end your turn.':'You can finish this visit now.':
+   title.split(' · ').slice(1).join(' · ')||'Choose an available action.';
  $('header').innerHTML=`<div class="identity">${cmd('menu','','menu','iconbtn','Game menu')}<i class="pawn" style="--colour:${p.color}"></i><div><b>${esc(p.name)}</b><small>${watch?'Turn '+(lesson.rowan?.turn??s.turn):end?'Game over':'Turn '+(aiReview?.turn??s.turn)} ${net?'· '+esc(remote.room):''}</small></div></div>
    <div class="resources"></div>
    <div class="utility">${tools('log','Turn history','log')}${tools('learn:all','Token guide','eye')}${tools('help','Player handbook','book')}${tools('menu','Game menu','menu')}</div>`;
@@ -456,7 +480,7 @@ function render(move=null,showing=false){
    </header>`;
  $('panel').classList.toggle('observing',watch||ai);
  if(ai)drawAI();
- else $('panel').innerHTML=watch?observePanel(s,lesson,playThrough,null,openHand):`${lesson&&!end?tutorialHeader(s,lesson,tip,isBot(),prompt):prompt}
+ else $('panel').innerHTML=watch?turnStrip()+observePanel(s,lesson,playThrough,null,openHand):`${turnStrip()}${lesson&&!end?tutorialHeader(s,lesson,tip,isBot(),prompt):prompt}
    <div class="options ${tip?'lessonOptions':''}">
     ${openHand&&safe&&!end?cmd('followSeat',mode==='hotseat'?esc(p.name)+'’s turn · Show hand':'Your turn · Show my hand','card','return-hand'):''}
     ${end?cmd('score','View final scores','certificate','solid'):tip?guidedOptions():componentLink()+optionList()}
@@ -510,10 +534,15 @@ function run(o,automatic=false){
  const result=describeMove(old,o,s);
  if(automatic&&lesson)result.insight=rowanInsight(old,o,s);
  if(!automatic){
-   history.push({state:old,lesson});if(history.length>30)history.shift();
+   history.push({state:old,lesson,planNotes});if(history.length>30)history.shift();
    if(lesson)lesson=afterChoice(lesson,old,o,s);
  }
  const who=old.actor??old.active;
+ if(automatic&&plans[who]){
+   const seen=trackPlan(planNotes,old,o,s,plans[who]);
+   planNotes=seen.notes;
+   if(seen.reason)result.why=seen.reason;
+ }
  botResult=automatic&&!lesson?{...result,phase:o.id==='endTurn'?'C · Refill':old.pending[0]?.type==='firstDisc'?'Setup':old.phase==='first'?'First stop':old.phase==='move'?'A · Move':old.players[who].pos==='Wellington'?'Wellington':'B · Actions',sea:!!o.sea}:null;
  if(botResult&&(actor()!==who||s.phase==='end'||old.turn!==s.turn)){
    aiReview={seat:who,turn:old.turn};
@@ -572,7 +601,7 @@ function stepBot(){
    persist();render();return;
  }
  if(!isBot())return;
- const o=suggest(s,opts);
+ const o=suggest(s,opts,plans[actor()]);
  if(o)run(o,true);
  else tell('No available action. Try undoing the last turn.');
 }
@@ -592,7 +621,9 @@ function skipBot(){
  if(busy){tell('Finishing travel…');return}
  const original=actor(),turn=s.turn;
  for(let i=0;isBot()&&actor()===original&&s.turn===turn&&i<100;i++){
-   const o=suggest(s);if(!o)break;s=act(s,o.id);
+   const old=s,plan=plans[actor()];
+   const o=suggest(s,undefined,plan);if(!o)break;s=act(s,o.id);
+   if(plan)planNotes=trackPlan(planNotes,old,o,s,plan).notes;
  }
  if(!isBot())aiPaused=false;
  lastFilm=botResult=null;manualSea=null;cancelEffects();persist();render();
@@ -612,6 +643,8 @@ function showScore(){
  const winners=s.players.filter((_,i)=>totals[i].total===best);
  cancelEffects();
  open('Final scores',`${scoreHeading(winners,best)}
+ ${marginHTML(s,totals)}
+ ${plans.length?cmd('plans','How each strategy scored','star','outline plan-end'):''}
  ${lesson?finishLesson(s,lesson,totals[0])+strategyFinish(s,lesson):''}
  <div class="scroll"><table><thead><tr><th>Category</th>${s.players.map(p=>'<th>'+esc(p.name)+'</th>').join('')}</tr></thead>
  <tbody>${Object.keys(totals[0].rows).map(key=>'<tr><td>'+esc(key)+'</td>'+totals.map(t=>'<td>'+t.rows[key]+'</td>').join('')+'</tr>').join('')}
@@ -624,6 +657,7 @@ function menu(){
  open('Game menu',`<div class="menu">
    <p>${net?'Room '+esc(remote.room)+' · '+esc(s.players[seat()].name):(lesson?'Tutorial':spectator?'Spectator':'Local')+' autosave · Turn '+s.turn} · ${openHand?'Open hands':'Private hands'}</p>
    ${mode==='practice'&&s.phase!=='end'?'<b>AI pace</b>'+pacePicker(pace):''}
+   ${plans.length?cmd('plans','Compare AI strategies','star','outline'):''}
    ${openHand?cmd('allSeats','All players','people','outline'):''}
    ${lesson?cmd('notes','Tutorial notebook','book','outline')+(s.phase!=='end'?cmd('toggleTips',lesson.paused?'Resume tips':'Pause tips',lesson.paused?'next':'pause','outline'):'')+cmd('askRestart','Restart tutorial','undo','outline'):''}
    ${cmd('learn:all','Token guide','eye','outline')}${cmd(lesson?'strategy':'winning','Paths to victory','star','outline')}
@@ -657,7 +691,7 @@ function undo(){
  if(!history.length)return tell('No earlier decision in this session.');
  lastFilm=botResult=aiReview=null;aiPaused=false;clips=[];
  const prev=actor();
- const prior=history.pop();s=prior.state;
+ const prior=history.pop();s=prior.state;planNotes=prior.planNotes??{};
  if(lesson)lesson={...prior.lesson,paused:lesson.paused};
  manualSea=null;persist();render();
  if(mode==='hotseat'&&!openHand&&prev!==actor())handoff();
@@ -707,20 +741,38 @@ function components(type,id,viewed=viewedSeat()){
      const item=e.target.closest('.pb-cell');
      if(item&&e.pointerType!=='touch'&&(!recommended||e.type==='focusin')){
        highlightPiece(item,available);
+       decoratePreviews(sheet,s,available,viewed);
        if(item.matches('.pb-selected'))decorateInspection(item);
      }
    };
    board.addEventListener('pointerover',look);board.addEventListener('focusin',look);
  }
  enhanceComponents(sheet);
+ decoratePreviews(sheet,s,available,viewed);
 }
+document.addEventListener('change',e=>{
+ const select=e.target.closest('.lc-picker select');
+ if(!select||!lesson||!tip||busy||!myTurn())return;
+ const option=opts[+select.value];
+ if(!option?.id.startsWith('place:'))return;
+ const menu=select.closest('.lesson-compare');
+ const comparison=compareHTML(s,lesson,opts,tip,option);
+ if(!comparison)return;
+ menu.outerHTML=comparison;
+ $('panel').querySelector('.lc-picker select').focus({preventScroll:true});
+ clearTimeout(boardTimer);clearTable();
+ previewBoard(s,{option,comparing:option!==tip.option},fast);
+});
 document.addEventListener('click',e=>{
  if(e.target.closest('.handbook-sheet')&&onBookClick(e.target))return;
- if(e.target.closest('.market-sheet')&&onMarketClick(e.target))return decorateInspection(e.target.closest('[data-mk]'));
+ if(e.target.closest('.market-sheet')&&onMarketClick(e.target)){
+   decoratePreviews(modal,s,opts,guideSeat());
+   return decorateInspection(e.target.closest('[data-mk]'));
+ }
  if(e.target.closest('.shipping-sheet')&&onShippingClick(e.target))return decorateInspection(e.target.closest('[data-sh-piece]'));
  if(e.target.closest('.station-sheet')&&onCollectionClick(e.target))return;
  const piece=e.target.closest('.pb-cell');
- if(piece){highlightPiece(piece,opts,true);return decorateInspection(piece)}
+ if(piece){highlightPiece(piece,opts,true);decoratePreviews(modal,s,opts,guideSeat());return decorateInspection(piece)}
  if(e.target===modal&&!modal.classList.contains('lock'))return leaveGuide();
  const el=e.target.closest('[data-do]');if(!el)return;
  const [k,...rest]=el.dataset.do.split(':'),id=rest.join(':');
@@ -746,6 +798,20 @@ document.addEventListener('click',e=>{
  if(!s)return;
  if(busy&&['pick','confirm','hint','undo','site','sea'].includes(k))return tell('Finishing travel…');
  switch(k){
+   case 'turnGuide':return open('This turn',turnHelp(currentTurn()));
+   case 'plans':{
+     if(!plans.length)return;
+     const totals=s.phase==='end'?s.players.map(p=>score(s,p.id)):null;
+     return drill('AI strategies',plansHTML(s,plans,planNotes,id===''?onStage():+id,totals),'plans-sheet');
+   }
+   case 'rivalPath':{
+     if(!plans[+id])return;
+     const table=viewState();
+     const players=table.players.map(p=>p.id===seat()||openHand?p:{...p,hand:p.hand.map(()=>null)});
+     drill('Paths to victory',strategyView({...table,players},null,{focus:plans[+id],seat:+id}),'strategy-sheet');
+     modal.firstElementChild.dataset.inspect=+id;
+     return;
+   }
    case 'allSeats':
      if(!openHand)return;
      return drill('All players · Open hands',playersView({...s,actor:onStage()},viewedSeat(),seat(),botSeats()),'players-sheet');
@@ -816,7 +882,7 @@ document.addEventListener('click',e=>{
    case 'autoBot':
      if(!watching()||!isBot())return;
      playThrough=!playThrough;
-     $('panel').innerHTML=observePanel(s,lesson,playThrough,null,openHand);
+     $('panel').innerHTML=turnStrip()+observePanel(s,lesson,playThrough,null,openHand);
      if(playThrough&&!lesson.rowan?.events.length&&!boardPlaying())stepBot();else queueBot();
      return;
    case 'returnTurn':
@@ -852,7 +918,7 @@ document.addEventListener('click',e=>{
    case 'hint':{
      if(net||observingAI()||spectator)return;
      const choice=suggest(s,opts);
-     if(choice)open('Suggested choice','<p>Rowan would play this choice. Select it to proceed.</p>'+actionHTML(choice));
+     if(choice)open('Suggested choice','<p>Select this action to proceed or close to compare your options.</p>'+actionHTML(choice));
      return;
    }
    case 'pick':if(net||myTurn()){hide();select(opts[Number(id)])}return;

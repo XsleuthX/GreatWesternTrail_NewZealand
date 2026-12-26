@@ -53,7 +53,7 @@ function plan(s,tip){
  if(!moves.length)return null;
  const first=moves[0];
  if(first.to.board==='hand'&&first.to.spot.startsWith('hand:')||first.to.board==='collection')return null;
- return {before:s,after:s,seat:0,preview:true,option:o,moves:[first],result:{title:o.label,changes:[]},
+ return {before:s,after:s,seat:0,preview:true,comparing:tip.comparing,option:o,moves:[first],result:{title:o.label,changes:[]},
    hint:setup[kind]||tip.why};
 }
 function token(t,i,colour,state){
@@ -95,7 +95,7 @@ function bar(data,index,fast){
  const move=data.moves[index],preview=data.preview;
  const controls=preview?'':(fast?'':cmd('filmPause','','pause','iconbtn','Pause animation'))+cmd('filmReplay','','undo','iconbtn','Replay this move');
  const name=data.before.players[data.seat].name;
- return `<div class="tt-top"><div><i class="pawn" style="--colour:${data.before.players[data.seat].color}"></i><strong>${esc(name)}</strong><small>${preview?'Next move':'Turn '+data.before.turn}</small></div>
+ return `<div class="tt-top"><div><i class="pawn" style="--colour:${data.before.players[data.seat].color}"></i><strong>${esc(name)}</strong><small>${data.comparing?'Alternative':preview?'Next move':'Turn '+data.before.turn}</small></div>
    <span class="tt-controls">${controls}${cmd('filmClose','Trail','map','tt-exit','Return to the trail')}</span></div>
    <div class="tt-subject"><h2>${esc(preview?data.result.title:move.label)}</h2>
    ${!preview&&data.moves.length>1?`<div class="tt-chapter">${data.moves.map((m,i)=>`<button data-do="filmPart:${i}" title="${esc(m.label)}" aria-label="${esc(m.label)}" aria-pressed="${i===index}">${i+1}</button>`).join('')}</div>`:''}</div>`;

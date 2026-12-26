@@ -70,15 +70,15 @@ export function pacePicker(pace){
  return `<div class="pace-picker" role="group" aria-label="AI pace">${[['normal','Normal'],['slow','Slow'],['step','Step by step']].map(([id,label])=>
    `<button data-do="pace:${id}" aria-pressed="${id===pace}">${label}</button>`).join('')}</div>`;
 }
-export function practicePanel(person,event,pace,paused,review,next,spectator){
+export function practicePanel(person,event,pace,paused,review,next,spectator,badge='',intro=''){
  const manual=pace==='step';
  const status=paused?'Paused':manual?'Waiting for you':pace==='slow'?'Slow playback':'Automatic';
  return `<header class="watchHead ai-head"><div><div class="kicker">${spectator?'Spectating':'AI'} · ${status}</div>
  <h2>${esc(person.name)}${review?' finished':'’s turn'}</h2></div>
  ${cmd('log','','log','iconbtn','Turn history')}</header>
- <div class="watchBody">${banner(event)}
+ ${badge}<div class="watchBody">${banner(event)}
  ${event?caption(event):`<div class="observed"><div class="kicker">Watch and learn</div>
- <h2>Follow ${esc(person.name)}</h2><p>Watch the pieces move, then check what changed and why.</p>
+ <h2>Follow ${esc(person.name)}</h2><p>${esc(intro||'Watch the pieces move, then check what changed and why.')}</p>
  <div class="teachWhy">${icon('eye')}<span>Slow gives you time to read after each action. Step by step waits for you every time.</span></div></div>`}</div>
  <footer class="ai-controls${manual?' manual':''}">
  ${pacePicker(pace)}

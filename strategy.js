@@ -68,6 +68,7 @@ function snapshot(s,id,seat=0){
  const p=s.players[seat],base=role(id),n=p.workers[base.job];
  switch(id){
    case 'shepherd':{
+     if(p.hand.includes(null))return [label(n,'shepherd')+' · Private hand','A second shepherd unlocks the Suffolk. Combine workers to lower the cost per purchase.'];
      const market=s.sheepMarket;
      const best=market.slice().sort((a,b)=>cards[b].vp-cards[a].vp)[0];
      return [label(n,'shepherd')+' · '+label(animals(p).length,'breed')+' in hand',
@@ -76,6 +77,7 @@ function snapshot(s,id,seat=0){
        'At F, compare the '+cards[best].name+' ('+cards[best].vp+' VP) with the cost of a new hire.'];
    }
    case 'shearer':{
+     if(p.hand.includes(null))return [label(n,'shearer')+' · Private hand','A second shearer lets two breeds contribute. Local wool posts start at 5 wool.'];
      const value=wool(p),used=p.posts.includes('wool5');
      return [label(n,'shearer')+' · '+value+' wool at E',
        used?'Local wool 5 is filled. Check higher posts or save these breeds for Wellington.':
@@ -208,7 +210,7 @@ export function rowanInsight(old,o,after){
  return '';
 }
 
-function picture(id){
+export function picture(id){
  const sheep='<path d="M23 47v9m12-9v9" stroke="#59422d" stroke-width="3"/><path fill="#fff6da" d="M14 42q-4-8 4-10 2-8 11-5 7-5 13 1 9 0 8 9 6 8-4 12-10 5-18 1-11 4-14-8"/><path fill="#523b2d" d="M37 35q3-4 9-3l8-2-3 6q2 11-6 11t-8-9l-5-5z"/><circle fill="white" cx="46" cy="37" r="1.2"/>';
  const piece={
    shepherd:sheep+'<path d="M56 55V21q-1-8-6-6t-2 8" fill="none" stroke="#854626" stroke-width="3"/>',
@@ -242,7 +244,7 @@ export function strategyView(s,lesson,reference=null){
    }).join('')}
    <button class="vp-read" data-do="handbook:strategy">See illustrated examples →</button></div>`;
 }
-export function strategyNote(s,lesson,options,tip){
+export function strategyNote(s,lesson,options,tip,comparing=false){
  if(!lesson||lesson.paused||s.actor!==0||s.phase==='end')return '';
  const path=role(lesson.path),pick=strategyPick(s,lesson,options,tip);
  const alternative=tip?.alternative||(pick&&pick.option!==tip?.option?pick.option:null);
@@ -251,7 +253,7 @@ export function strategyNote(s,lesson,options,tip){
    ${path?picture(lesson.path):'<span aria-hidden="true">★</span>'}${path?path.name:'Paths to victory'}<small>${path?'Switch':'Compare'} ›</small></button>
    ${path?milestones(s,lesson,lesson.path):''}
    ${hint?'<p>'+esc(hint)+'</p>':''}
-   ${alternative?`<button class="vp-pick" data-do="pick:${options.indexOf(alternative)}"><span>${tip?.alternative?'Alternative · ':''}${esc(alternative.label)}</span> →</button>`:''}
+   ${alternative&&!comparing?`<button class="vp-pick" data-do="pick:${options.indexOf(alternative)}"><span>${tip?.alternative?'Alternative · ':''}${esc(alternative.label)}</span> →</button>`:''}
  </aside>`;
 }
 export function strategyFinish(s,lesson){

@@ -20,7 +20,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
    assert.deepEqual(names,p.hand.map(id=>cards[id].name),'Visible cards for '+p.name);
  };
  const step=async state=>{
-   const next=suggest(state);
+   const next=suggest(state,undefined,['shepherd','builder','sailor','shearer'][state.actor]);
    const expected=JSON.parse(JSON.stringify(act(state,next.id)));
    await click('nextAI');await idle();
    assert.deepEqual((await saved()).state,expected,'One AI choice per click · '+next.id);

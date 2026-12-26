@@ -1,7 +1,10 @@
 import {choices,cards} from './engine.js';
 import {posts,harbours} from './ports.js';
+import {rivalChoice} from './rival-policy.js';
 // This rival plays through the same action menu as a person. It never reads a draw stack.
-export function suggest(s,options=choices(s)){
+export function suggest(s,options=choices(s),plan){
+ const planned=rivalChoice(s,options,plan);
+ if(planned)return planned;
  const p=s.players[s.actor??s.active], pending=s.pending[0]?.type;
  const breeds=[...new Set(p.hand.filter(k=>cards[k]?.breed>0))];
  const income=breeds.reduce((n,id)=>n+cards[id].breed,p.permCert+p.cert);

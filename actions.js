@@ -73,7 +73,7 @@ export function localChoices(s,p,c) {
       if (entries && !entries.some(o=>o.id!=='skip')) return
       if (action.type==='objective' && !s.objectiveDisplay.length && !s.objectiveDeck.length) return
     }
-    result.push({id:'local:'+key,label,detail,group:'Building '+id,run:()=>{
+    result.push({id:'local:'+key,slot,label,detail,group:'Building '+id,run:()=>{
       if (typeof action!=='function') c.push({prompt:label,...action,slot})
       else {
         s.used.push(slot)

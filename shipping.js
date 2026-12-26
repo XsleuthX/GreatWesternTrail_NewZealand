@@ -2,6 +2,7 @@ import {esc,icon,photo,cmd} from './ui.js';
 import {posts,harbours,masters} from './ports.js';
 import {boardTrace} from './board.js';
 import {cards} from './engine.js';
+import {previewHTML} from './score-preview.js';
 
 // Island centres in the same board coordinates as the overhead illustration.
 // H, P and R each have two sea approaches, but only one harbour placement.
@@ -70,7 +71,7 @@ function postPiece(s,p,q,options){
   const label=q.label+' · '+fee+' '+(q.vp?q.vp+' VP. ':'')+(q.reward||'')+' '+why;
   const occupants=used.map(({p,n})=>playerName(p)+(n>1?' ×'+n:'')).join(' ');
   const actions=o?pick(options,o,'Choose post'):onDeck&&options.some(a=>a.id.startsWith('disc:'))?cmd('station','Choose a disc','home','solid'):'';
-  const detail=readout(q.label,esc(info)+(occupants?'<div class="sh-owners">'+occupants+'</div>':''),
+  const detail=readout(q.label,esc(info)+previewHTML(s,o,p.id)+(occupants?'<div class="sh-owners">'+occupants+'</div>':''),
     (q.dark?'Either corner':'White first')+(q.vp?' · '+q.vp+' VP':''),actions);
   const top=`<span class="sh-tariff">${red(q.cost)}${reward(q)}${vp(q.vp)}</span>`;
   const stack=`<span class="sh-socket ${q.dark?'sh-dark':''}"><span class="sh-well" data-spot="post:${q.id}">${used.map(({p,n})=>disc(p,n)).join('')||(!open?lock:'')}</span></span>`;
@@ -102,7 +103,7 @@ function harbourPiece(s,p,h,options){
   const text=available+' '+bonus+(h.reset?' Return to dock.':'')+extra+pair;
   const go=action.map(o=>pick(options,o,'Upgrade'+(action.length>1?' via '+o.target.toUpperCase():'')+' · '+o.steps+' step'+(o.steps===1?'':'s'))).join('')+
     (placing?cmd('station',medium?'Choose a disc':'Choose a storehouse','home','solid'):'');
-  const detail=readout(h.name,esc(text)+(placed.length?'<div class="sh-owners">'+placed.map(playerName).join(' ')+'</div>':''),medium?'Disc · '+(master?'Master available':'No master'):'Storehouse',go);
+  const detail=readout(h.name,esc(text)+previewHTML(s,action[0],p.id)+(placed.length?'<div class="sh-owners">'+placed.map(playerName).join(' ')+'</div>':''),medium?'Disc · '+(master?'Master available':'No master'):'Storehouse',go);
   const post=posts.find(q=>q.sea===h.id);
   const cost=post?(post.wool?fleece:ram)+post.n:red(h.cost)+vp(h.vp);
   const tile=`<span class="sh-portLabel"><strong>${h.id.toUpperCase()}</strong>${cost}</span>

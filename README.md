@@ -11,6 +11,7 @@ Open **Player handbook** from the title or the book in the top bar. Eight illust
 Choose **Learn to play · Tutorial**. The first five turns show how an early decision pays off later. Sell a matching pair to hire a sailor, open an overseas trading post, and spend wool income on the certificate that makes the delivery possible.
 
 - Follow the highlighted action or open **Other choices**. The coach responds to a different decision.
+- Open **Compare** below a suggestion to see the cost and consequences of another legal choice. At a building site, use **Preview a plot** to inspect any available plot on the board. The preview spends nothing. Choose the action underneath the comparison to use the other site.
 - Watch the two boards in the scene. A ring marks the piece and its destination. When you hire a sailor, the portrait moves from the priced market row to your next worker slot. The next animation shows the payment. Select a numbered step to see it again. Pause the animation or use **Trail** to return to the map.
 - The game menu can turn automatic boards off. **Replay move** brings the latest transfer back without spending anything. **Reduce motion** shows the settled positions and keeps the numbered steps available.
 - Open **Why this move?** to see the reasoning. Use the tutorial notebook to review your decisions, revisit lessons or try three optional practice questions.
@@ -21,7 +22,16 @@ Choose **Learn to play · Tutorial**. The first five turns show how an early dec
 
 ## Other ways to play
 
-Choose **Play or watch · 1–4 AIs**. Play against one, two or three computer opponents. Selecting four starts a spectator game with Rowan, Hazel, Finn and Bea occupying all four seats. They use the same decision rules and each sees only its own hand when choosing a move.
+Choose **Play or watch · 1–4 AIs**. Set the computer player count or select individual opponents by name. With one to three opponents you have a seat. Selecting four starts a spectator game. Each computer player works from the same legal actions as a human and sees only its own hand when choosing a move.
+
+| Rival | Plan | What to watch |
+| --- | --- | --- |
+| Rowan | Flock breeder | Combines shepherds for market purchases. Watch the difference between printed points and sale value. |
+| Hazel | Trail builder | Hires craftsmen and compares new buildings with upgrades. Only the buildings that remain on the board score. |
+| Finn | Overseas trader | Targets harbours and new delivery options. Budget for transport as well as the voyage. |
+| Bea | Wool merchant | Combines breeds and shearers to reach wool posts. Wool income can pay for later purchases. |
+
+Select **Compare** on the active rival’s strategy badge to see everyone’s plan, progress and recent decisions. The same view is in the game menu. **How each strategy scored** adds the relevant points after the final turn. The guided tutorial keeps its original Rowan opening, and saves from before strategy selection retain their original computer behaviour.
 
 - **Normal** plays automatically. **Slow** allows at least five seconds to read each result after its animation ends. **Step by step** waits for **Next action**, including after the last action of a turn. Change pace during an AI turn or in the game menu.
 - **Pause** holds the next decision. **Finish turn** fast-forwards the current AI only. Open the turn history to revisit recent transfers.
@@ -37,6 +47,8 @@ Drag to pan, scroll or pinch to zoom, and use the target icon to follow the acti
 
 ## Playing with the pieces
 
+- The turn strip marks movement, location actions and refill. Select it to see which actions share a slot, how an auxiliary action changes the visit and when the hand refills. At Wellington the middle step tracks four stages. Available actions can change after collecting money or spending cards.
+- Victory point previews show the effect of the named pieces, including penalties for the zero post and the 1 and 3 pair. A sale estimate shows the top accessible post. After choosing the destination, check the specific disc before committing. Unspent cash and conditional scoring such as harbourmasters and objectives are settled on the final score sheet. Objective cards show both the possible reward and the risk of commitment.
 - In regular games, the relevant board opens for decisions such as hiring, buying sheep or releasing a disc. Tap a piece to inspect it before committing. **Trail** returns to the map, and the side panel stays available.
 - Watch a transfer between two board close-ups. The highlighted slots show where each piece starts and lands. Select the question mark, either board or a change in the receipt to learn what the piece does. The animation pauses while you read. Use the back arrow to return to the previous explanation.
 - The **Token guide** in the game menu has 27 illustrated entries. Select **Paths to victory** for a comparison based on your own station. These links explain the rules and leave the current move untouched.
@@ -91,7 +103,8 @@ For the optional Chrome integration tests, install Playwright with `npm install 
 - `lesson.js`, `coach.js` and `tutorial-ui.js` provide the opening, adaptive tips and notebook. The tutorial uses the normal rules.
 - `transfers.js` identifies the pieces and slots that changed. `teaching-table.js` and `playback.js` display those changes from the same components as the interactive boards. `strategy.js` compares legal choices and scoring routes.
 - `board-choice.js` presents the available pieces during a regular turn. `piece-help.js` and `token-guide.js` connect a slot, transfer or receipt with its effects and possible strategies.
-- `player-view.js` renders the seat selector and open table. `observe.js` displays AI decisions and their effects. `practice.js` chooses a legal action for a computer player.
+- `player-view.js` renders the seat selector and open table. `observe.js` displays AI decisions and their effects. `practice.js` and `rival-policy.js` choose legal actions. `rivals.js` explains public decisions and records progress.
+- `turn-track.js`, `score-preview.js` and `compare.js` turn the current legal choices into a turn guide, scoring previews and tutorial comparisons.
 - `board.js`, `world.js`, `scenery.js` and `table.js` handle the routes and views.
 - `map-art.mjs` and `tile-art.mjs` draw the map and tile designs. The cover and flock portraits are original generated artwork. The build uses only repository artwork.
 - `server.mjs` and `network.js` handle shared rooms. The standalone browser page does not need a server for local modes.
