@@ -1,0 +1,6 @@
+.kotare img{width:155%;left:-22%;top:-6%}
+.card img,.introPair .card img{object-position:center}
+.choice .thumb,.worker img{object-fit:cover}
+.detail img{width:49%}
+.card strong{font-family:Georgia,serif}
+@media(max-width:460px){.card.long strong{font-size:9px!important}}

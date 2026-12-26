@@ -1,0 +1,7 @@
+node_modules/
+playtest/
+*.log
+.rooms/
+.art.json
+.env
+.DS_Store

@@ -1,0 +1,68 @@
+# Great Western Trail New Zealand
+
+[**Play in your browser**](https://xsleuthx.github.io/GreatWesternTrail_NewZealand/)
+
+An unofficial 3D adaptation of the board game designed by Alexander Pfister. Ride through South Island pastures, build your station, trade wool and take a flock to Wellington. The camera follows the rider and ship. The game includes original portraits, illustrated tiles, a 3D landscape and an overhead map.
+
+## Learn by playing
+
+Choose **Learn to play · Tutorial**. The first five turns show how an early decision pays off later. Sell a matching pair to hire a sailor, open an overseas trading post, and spend wool income on the certificate that makes the delivery possible.
+
+- Follow the highlighted action or open **Other choices**. The coach responds to a different decision.
+- Open **Why this move?** to see the reasoning. Use the book icon to review your decisions, revisit lessons or try three optional practice questions.
+- **Pause** hides suggestions. **Resume** brings them back. Your tutorial has its own autosave, separate from regular play.
+- The first trip has 34 guided decisions. Play continues through the last market row and scoring. A final summary shows the most valuable part of your strategy.
+
+## Other ways to play
+
+**Play against the computer** uses Rowan, a practice opponent taking ordinary two-player turns. **Pass and play** supports two to four people on the same screen and conceals hands between turns. The browser remembers the most recent regular local game in this profile. Choose **Continue** to resume.
+
+Drag to pan, scroll or pinch to zoom, and use the target icon to follow the active player. Hover over a route for a preview. The highlighted numbers show step counts. Select a destination to check the fees and confirm the ride. **Station** shows workers and upgrades. **Markets** shows supplies and foresight tiles. **Guide** lists this game's building faces, posts and harbour rewards.
+
+## Online rooms
+
+The GitHub Pages site runs the tutorial, computer opponent and pass-and-play modes on its own. Two to four remote players need the same running Node room server. Each move is checked by that server. It stores the room and sends each player a view containing their own hand.
+
+To try a room on one computer, install Node 24, clone this repository and run the following in its directory.
+
+```sh
+npm ci --omit=dev
+npm run serve
+```
+
+Open [the local table](http://127.0.0.1:8787/) in two browser profiles. Choose **Online table** in both. The host leaves the code empty and chooses the number of seats. Everyone else joins with the displayed code. When all seats are filled, play begins.
+
+For remote play, use one server process per persistent storage directory. Forward HTTPS and WebSocket upgrades at `/play` to the service. The server also serves the game page directly at `/`.
+
+| Setting | Purpose |
+| --- | --- |
+| `HOST` | Defaults to `127.0.0.1` for local use. Set the bind address required by your host. |
+| `PORT` | Defaults to `8787`. |
+| `ROOMS_DIR` | Persistent storage for private room files. Defaults to `.rooms`. |
+| `ALLOWED_ORIGIN` | To join from the Pages site, set this to `https://xsleuthx.github.io`. |
+
+On the Pages site, enter the host's `wss://…/play` address in **Online table**. Use **Rejoin room** in the original browser profile to recover a seat. Only the latest seat is remembered. Clearing site data or closing a private window may remove access. Room codes admit people to vacant seats. Use a trusted server and share codes privately. Add access controls, rate limits and a room retention policy before opening a server to strangers.
+
+## Development
+
+`index.html` contains the complete browser game. Open it directly or serve the repository root. After changing the source or original illustrations, rebuild and commit the updated page.
+
+```sh
+npm ci
+npm run build
+npm test
+```
+
+For the optional Chrome integration tests, install Playwright with `npm install --no-save --package-lock=false playwright`. Set `CHROME_PATH` to your browser executable if it differs from the Windows default. Run `npm run test:browser`. Tests use disposable profiles and write screenshots to `playtest/`.
+
+- `engine.js`, `actions.js` and `ports.js` implement legal choices, costs, deliveries and scoring.
+- `lesson.js`, `coach.js` and `tutorial-ui.js` provide the opening, adaptive tips and notebook. The tutorial uses the normal rules.
+- `board.js`, `world.js`, `scenery.js` and `table.js` handle the routes and views.
+- `map-art.mjs` and `tile-art.mjs` draw the map and tile designs. The cover and flock portraits are original generated artwork. The build uses only repository artwork.
+- `server.mjs` and `network.js` handle shared rooms. The standalone browser page does not need a server for local modes.
+
+## Rules decisions
+
+The practice opponent is separate from the official Sarah solo variant. The two-player starting allowance of three steps is inferred. The scenario uses 18 Romney cards and 34 bonus tiles following the component list where setup counts differ. Exact hazard and bonus face frequencies are estimates. Exchange requests are serialized, with pauses during setup, discards and card resolution. Local play offers exchanges on the current player's turn. Scoring chooses the best combination of optional objectives while respecting commitments and shared resources.
+
+This independent project is unaffiliated with the game's publisher. See [third-party software notices](THIRD_PARTY_NOTICES.txt).
