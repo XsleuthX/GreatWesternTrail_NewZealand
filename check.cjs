@@ -18,7 +18,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await by('practice').waitFor();
   await shot('title');
-  await click('practice');await page.locator('#setup button').click();
+  await click('practice');await page.locator('#setup button[type=submit]').click();
   await page.waitForSelector('.choice');await shot('opening');
   console.log('initial',await choices());
   for(let i=0;i<3&&(await choices())[0].startsWith('discard:');i++)await page.locator('.choice').first().click();

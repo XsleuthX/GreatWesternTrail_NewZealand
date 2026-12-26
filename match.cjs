@@ -13,7 +13,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
  try{
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await click('practice');await page.locator('#setup input[name="name"]').fill('Morgan');
-  await page.locator('#setup button').click();await page.locator('#scene canvas').waitFor();
+  await page.locator('#setup button[type=submit]').click();await page.locator('#scene canvas').waitFor();
   await click('menu');await click('fast');
   const seen=new Set();let n=0,reveals=0,voyages=0;
   while(n++<620){
@@ -45,7 +45,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
   assert.equal(await page.locator('.sheet tbody tr').count(),13);
   await shot('finished');
   console.log(JSON.stringify({browser:'Chrome',turns:final.turn,decisions:n-1,trips:final.players.map(p=>p.trips),reveals,voyages,totals,errors}));
-  await click('home');await click('hotseat');await page.selectOption('select','4');await page.check('input[name="shuffle"]');await page.locator('#setup button').click();
+  await click('home');await click('hotseat');await page.selectOption('#setup [name=count]','4');await page.check('input[name="shuffle"]');await page.locator('#setup button[type=submit]').click();
   await page.locator('.choice').first().click();await page.locator('.choice[data-option="start:D"]').click();await page.locator('.choice[data-option="endTurn"]').click();
   await page.locator('.lock').waitFor();await page.keyboard.press('Escape');assert.equal(await page.locator('.lock').count(),1);await click('close');
   assert.match(await page.locator('.identity').innerText(),/Player 2/);

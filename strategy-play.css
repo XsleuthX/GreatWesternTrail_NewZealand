@@ -16,17 +16,7 @@
 .turn-slots b{flex:none;width:24px;height:24px;border-radius:50%;background:#356452;color:#fff8d9;text-align:center;line-height:24px}
 .turn-slots em{display:block;font-weight:bold;color:#966126}
 .turn-slots li[aria-current]{background:#fce3a6}
-#setup #lineup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:7px}
-#setup #lineup label{display:flex;align-items:center;gap:7px;margin:0;cursor:pointer;border:1px solid #d1c29b;border-radius:8px;background:#fffaf0;padding:6px}
-#setup #lineup label:has(:checked){color:#fff9ec;background:#235643;border-color:#164230}
-#setup #lineup label:hover{box-shadow:inset 0 0 0 1.5px #d19e44}
-#setup #lineup input{accent-color:#36775c;margin:0;width:14px;height:14px;order:1;flex:none}
-#setup #lineup span{flex:auto}
-#setup #lineup small{display:block;font-size:11px;font-weight:500;line-height:1.15;margin-top:2px}
-#setup #lineup .vp-pic,.rival-badge .vp-pic,.rival-plan .vp-pic{display:block;width:37px;height:37px;flex:none;border-radius:7px;box-shadow:0 0 0 1px #2134211c}
-#setup:has(#lineup) label{margin-top:10px}
-#setup:has(#lineup) p{font-size:14px;margin:0 0 10px}
-#setup:has(#lineup) input:not([type=checkbox]),#setup:has(#lineup) select{padding:8px 10px}
+.seat-art .vp-pic,.rival-badge .vp-pic,.rival-plan .vp-pic{display:block;width:37px;height:37px;flex:none;border-radius:7px;box-shadow:0 0 0 1px #2134211c}
 .rival-badge{flex:none;background:#fff5d8;color:#214d3c;text-align:left;justify-content:flex-start;gap:10px;border-bottom:1px solid #d9c897;padding:9px 16px}
 .rival-badge b,.rival-badge small,.rival-plan b,.rival-plan small{display:block}
 .rival-badge b{font-size:15px}
@@ -75,10 +65,6 @@
  #app .game:has(.rival-badge){grid-template-rows:46px minmax(115px,1fr) 84px minmax(228px,42%)}
  #app .game.open-table:has(.rival-badge){grid-template-rows:46px 42px minmax(110px,1fr) 84px minmax(228px,42%)}
  .rival-book{grid-template-columns:1fr}
-}
-@media(max-width:410px){
- #setup #lineup .vp-pic{width:26px;height:26px}
- #setup #lineup label{gap:4px;padding:5px}
 }
 @media(max-width:730px) and (max-height:570px){
  #app .game:has(.rival-badge){grid-template-rows:38px minmax(85px,1fr) 0 max(185px,48%)}

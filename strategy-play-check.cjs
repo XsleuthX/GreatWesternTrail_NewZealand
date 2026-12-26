@@ -15,14 +15,20 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),path=requi
   await p.addInitScript(()=>localStorage.setItem('trail.nz.1.board','true'));
   await p.goto(url);
   await click('practice');
-  await p.check('[value=shearer]');
-  await p.uncheck('[value=shepherd]');
+  await p.selectOption('#setup [name=plan1]','shearer');
   await start();
   assert.deepEqual((await save()).plans,[null,'shearer']);
   assert.equal((await save()).state.players[1].name,'Bea');
   await click('turnGuide');await p.locator('.turn-detail').waitFor();await click('close');
-  await p.reload();await click('practice');await p.selectOption('[name=aiCount]','4');
+  await p.reload();await click('practice');await p.selectOption('#setup [name=count]','4');
+  await p.locator('#setup button[data-role=ai][data-seat="0"]').click();
+  const lineup=['shepherd','builder','sailor','shearer'];
+  for(const [i,id] of lineup.entries())await p.selectOption('#setup [name=plan'+i+']',id);
+  await p.selectOption('#setup [name=plan0]','shearer');
+  assert.equal(await p.inputValue('#setup [name=plan3]'),'shepherd','Choosing a seated rival should swap strategies');
+  await p.selectOption('#setup [name=plan0]','shepherd');
   await p.selectOption('[name=aiPace]','step');await start();
+  assert.deepEqual((await save()).plans,lineup);
   const labels=['Flock breeder','Trail builder','Overseas trader','Wool merchant'];
   for(const [i,role] of labels.entries()){
     assert.equal(await p.locator('.rival-badge b').innerText(),role);

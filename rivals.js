@@ -20,10 +20,6 @@ const profile=id=>rivals.find(r=>r.id===id);
 const post=id=>posts.find(q=>q.id===id);
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const quantity=(n,s,m=s+'s')=>n+' '+(n===1?s:m);
-export function rosterHTML(){
- return `<div id="lineup" role="group" aria-label="Choose computer players">${rivals.map(r=>
-   `<label><input name="opponent" value="${r.id}" type="checkbox">${picture(r.id)}<span><b>${r.name}</b><small>${r.label}</small></span></label>`).join('')}</div>`;
-}
 // Only the public transaction is recorded. Do not count unseen cards in a
 // deck, private objectives or future draws to assess a rival's plan.
 export function trackPlan(notes,old,o,s,id){
@@ -129,6 +125,10 @@ export function plansHTML(s,plans,notes,focus,totals){
  }).join('')}</div>`;
 }
 export function marginHTML(s,totals){
+ if(s.players.length===1){
+   const [category,points]=Object.entries(totals[0].rows).sort((a,b)=>b[1]-a[1])[0];
+   return `<p class="score-gap">Top category · <b>${category} (${points} VP)</b></p>`;
+ }
  const order=s.players.slice().sort((a,b)=>totals[b.id].total-totals[a.id].total);
  const [a,b]=order,x=totals[a.id],y=totals[b.id];
  const gap=x.total-y.total;

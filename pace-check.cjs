@@ -12,13 +12,18 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),fs=re
  const snapshot=()=>page.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('trail.nz.1.save')).state));
  const unchanged=async(expected,ms)=>{await page.waitForTimeout(ms);assert.equal(await snapshot()===expected,true,'AI advanced while reading')};
  const next=prev=>page.waitForFunction(last=>JSON.stringify(JSON.parse(localStorage.getItem('trail.nz.1.save')).state)!==last,prev);
+ const spectators=async pace=>{
+   await click('practice');
+   await page.selectOption('#setup [name=count]','4');
+   await page.locator('#setup button[data-role=ai][data-seat="0"]').click();
+   for(const [i,id] of ['shepherd','builder','sailor','shearer'].entries())await page.selectOption('#setup [name=plan'+i+']',id);
+   await page.selectOption('#setup [name=aiPace]',pace);
+ };
  try{
    await page.goto(url);
-   await click('practice');
-   await page.selectOption('[name=aiCount]','4');
-   await page.selectOption('[name=aiPace]','slow');
+   await spectators('slow');
    await shot('setup');
-   await page.locator('#setup button').click();
+   await page.locator('#setup button[type=submit]').click();
    await page.waitForSelector('.ai-controls');
    const start=await snapshot();
    await unchanged(start,1100);
@@ -60,9 +65,8 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),fs=re
    await click('close');await click('followSeat');
    assert.equal(await page.locator('#tray .card').count(),4);
    await page.reload();
-   await click('practice');await page.selectOption('[name=aiCount]','4');
-   await page.selectOption('[name=aiPace]','step');
-   await page.uncheck('[name=openHand]');await page.locator('#setup button').click();
+   await spectators('step');
+   await page.uncheck('[name=openHand]');await page.locator('#setup button[type=submit]').click();
    await page.waitForSelector('.closed-cards');
    assert.equal(await page.locator('.pv-seat,#tray .card,#panel .choice').count(),0);
    await click('station');await click('station:flock');assert.equal(await page.locator('#dialog .pb-cards [data-do^="card:"]').count(),0);

@@ -17,7 +17,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
  try{
   await page.goto(pathToFileURL(path.resolve(fs.existsSync('art/flock.png')?'index.html':'dist/index.html')).href);
   await shot('tutorial-menu');
-  await click('practice');await page.locator('form button').click();await click('menu');await click('home');
+  await click('practice');await page.locator('#setup button[type=submit]').click();await click('menu');await click('home');
   const before=await regular();assert.ok(before);
   await click('tutorial');await shot('tutorial-welcome');await click('beginLesson');
   await page.waitForSelector('#scene canvas');

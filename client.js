@@ -22,7 +22,8 @@ import {tokenGuide,tokenHint} from './token-guide.js';
 import {helpLink,enhanceComponents,decorateInspection} from './piece-help.js';
 import {clearTable,showTable} from './board-choice.js';
 import {seatStrip,playersView} from './player-view.js';
-import {rivals,rosterHTML,trackPlan,planBadge,plansHTML,marginHTML} from './rivals.js';
+import {rivals,trackPlan,planBadge,plansHTML,marginHTML} from './rivals.js';
+import {tableForm,configureTable} from './seating.js';
 import {turnStatus,turnHTML,turnHelp} from './turn-track.js';
 import {previewHTML,decoratePreviews} from './score-preview.js';
 import {compareHTML} from './compare.js';
@@ -37,7 +38,7 @@ let lesson=null,tip=null,playThrough=false,botResult=null,submitted=null;
 let lastFilm=null,boardTimer,arrive=null,reviewing=false,autoBoards=read('autoBoards',true);
 let liveBoards=read('liveBoards',true),clips=[],guideStack=[],restoreFocus=null;
 let openHand=false,pinned=null,following=false,spectator=false,pace='normal',aiPaused=false,aiReview=null;
-let plans=[],planNotes={};
+let plans=[],planNotes={},humans=[];
 const openOption=(checked=false)=>`<label class="tick open-mode"><input name="openHand" type="checkbox" ${checked?'checked':''}><span><b>Open hands</b><small>Everyone can inspect every hand, player board and token. Draw piles stay face down.</small></span></label>`;
 const followBoards=()=>lesson?autoBoards:liveBoards;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -46,17 +47,21 @@ reduced.addEventListener('change',e=>{if(e.matches){fast=true;cancelEffects();cl
 const actor=()=>s.actor??s.active;
 const player=()=>s.players[actor()];
 // Viewing another flock never changes who can act.
-const seat=()=>spectator?-1:net?remote.seat:mode==='practice'||lesson?0:actor();
-const myTurn=()=>seat()===actor();
-const botSeats=()=>mode==='practice'||lesson?s.players.filter(p=>spectator||p.id!==0).map(p=>p.id):[];
-const isBot=()=>!!(mode==='practice'||lesson)&&(spectator||actor()!==0)&&s.phase!=='end';
+const privatePass=()=>!net&&!openHand&&humans.length>1;
+const botSeats=()=>net?[]:s.players.filter(p=>!humans.includes(p.id)).map(p=>p.id);
+const isBot=()=>!net&&!humans.includes(actor())&&s.phase!=='end';
+// A single human keeps their own tray. On a shared screen no one owns
+// the tray during an AI action or its recap, even if a human moves next.
+const seat=()=>net?remote.seat:humans.length===1?humans[0]:
+  !aiReview&&humans.includes(actor())&&!(privatePass()&&s.phase==='end')?actor():-1;
+const myTurn=()=>!aiReview&&seat()===actor();
 const observingAI=()=>mode==='practice'&&(isBot()||!!aiReview);
 const watching=()=>!!lesson&&(lesson.watching||isBot());
 const shown=()=>watching()?1:aiReview?.seat??s.active;
 const onStage=()=>watching()?1:aiReview?.seat??actor();
-const viewedSeat=()=>openHand&&following?onStage():(openHand?pinned:null)??(spectator?onStage():seat());
+const viewedSeat=()=>openHand&&following?onStage():(openHand?pinned:null)??(seat()<0?onStage():seat());
 function viewState(){
- if(net||(!openHand&&!spectator))return s;
+ if(net)return s;
  const mask=a=>a.map(()=>null);
  return {...s,players:s.players.map(p=>p.id===seat()?p:{...p,deck:mask(p.deck),discard:mask(p.discard),hand:openHand?p.hand:mask(p.hand)})};
 }
@@ -132,7 +137,7 @@ function home(){
   clearTimeout(boardTimer);clearTable();stopBoard();lastFilm=arrive=null;clips=[];reviewing=false;
   cancelEffects();playThrough=false;botResult=submitted=null;
   openHand=following=spectator=aiPaused=false;pinned=aiReview=null;pace='normal';
-  plans=[];planNotes={};
+  plans=[];planNotes={};humans=[];
   clearTimeout(aiTimer);net?.close();net=remote=null;
   world?.dispose();world=null;busy=false;manualSea=null;
   s=null;lesson=null;tip=null;hide();history=[];app.classList.remove('busy');
@@ -145,7 +150,7 @@ function home(){
     <div class="homeActions">
       ${old?cmd('continue','Continue · Turn '+old.state.turn,'next','solid'):''}
       ${cmd('tutorial',saved&&saved.state.phase!=='end'?'Resume tutorial · Turn '+saved.state.turn:'Learn to play · Tutorial','book',old?'light':'solid')}
-      ${cmd('practice','Play or watch · 1–4 AIs','sun','light')}
+      ${cmd('practice','Play or watch · 1–4 players','sun','light')}
       ${cmd('hotseat','Pass and play','people','light')}
       ${cmd('online','Online table','boat','light')}
       ${room?cmd('resume','Rejoin room '+esc(room.room),'next','light'):''}
@@ -156,65 +161,41 @@ function home(){
   app.querySelector('.painting').style.backgroundImage='url('+art.cover+')';
 }
 function setup(type){
-  const online=type==='online',practice=type==='practice';
-  const resume=read('save');
-  open(online?'Online table':practice?'Practice game':'Pass and play',`
-    <form id="setup">
-    ${online&&location.hostname.endsWith('.github.io')?'<p class="fine">This site hosts the game only. For a shared room, enter the secure address of a <a href="https://github.com/XsleuthX/GreatWesternTrail_NewZealand#online-rooms" target="_blank" rel="noopener noreferrer">room server</a>.</p>':''}
-    <p>${online?'Host a table or join a friend. Everyone needs the same running game server.':practice?'Play against up to three opponents, or watch four AIs play a complete game.':'Share this screen. With private hands, the next player reveals their flock after each handoff.'}</p>
-    ${practice?`<label>Computer players<select name="aiCount">${rivals.map((_,i)=>`<option value="${i+1}">${i===3?'4 AIs · Watch a game':'You + '+(i+1)+' AI'+(i?'s':'')}</option>`).join('')}</select></label>
-    ${rosterHTML()}`:''}
-    <label>${online||practice?'Your name':'First runholder'}<input name="name" maxlength="22" required value="${esc(read('name',practice?'You':'Player 1'))}"></label>
-    ${practice?`<label>AI pace<select name="aiPace"><option value="normal">Normal · Automatic</option><option value="slow">Slow · Time to read each action</option><option value="step">Step by step · Wait for me</option></select></label>`:''}
-    ${online?`<label>Room server<input name="url" required value="${esc(read('roomUrl',serverDefault))}" placeholder="wss://your-server/play"></label>
-      <label>Join code · leave empty to host<input name="room" maxlength="12" autocomplete="off" placeholder="Create a new room"></label>`:''}
-    ${!practice?`<label>Seats${online?' if hosting':''}<select name="count"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select></label>`:''}
-    ${type==='hotseat'?[2,3,4].map(n=>`<label data-seat="${n}" ${n>2?'hidden':''}>Runholder ${n}<input maxlength="22" name="name${n}" value="Player ${n}"></label>`).join(''):''}
+ if(type!=='online'){
+   open('Set up your table',tableForm(read('name',type==='practice'?'You':'Player 1'),openOption(),read('save')));
+   modal.firstElementChild.classList.add('local-sheet');
+   configureTable($('setup'),type==='practice',({names,shuffle,...table})=>{
+     if(!table.plans[0])write('name',names[0]);
+     const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+     loadLocal({...table,state:newGame({names,shuffle,seed})});
+   });
+   return;
+ }
+ open('Online table',`<form id="setup">
+    ${location.hostname.endsWith('.github.io')?'<p class="fine">This site hosts the game only. For a shared room, enter the secure address of a <a href="https://github.com/XsleuthX/GreatWesternTrail_NewZealand#online-rooms" target="_blank" rel="noopener noreferrer">room server</a>.</p>':''}
+    <p>Host a table or join a friend. Everyone needs the same running game server.</p>
+    <label>Your name<input name="name" maxlength="22" required value="${esc(read('name','Player 1'))}"></label>
+    <label>Room server<input name="url" required value="${esc(read('roomUrl',serverDefault))}" placeholder="wss://your-server/play"></label>
+    <label>Join code · leave empty to host<input name="room" maxlength="12" autocomplete="off" placeholder="Create a new room"></label>
+    <label>Seats if hosting<select name="count"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select></label>
     ${openOption()}
     <label class="tick"><input name="shuffle" type="checkbox"> Shuffle neutral sites and private building faces</label>
-    ${resume&&!online?'<p class="fine">Starting replaces the current local autosave.</p>':''}
-    <button type="submit" class="solid">${online?'Connect to table':'Start game'}${icon('next')}</button></form>`);
-  const form=$('setup');
-  const fields=form.elements;
-  function refresh(e){
-    form.querySelectorAll('[data-seat]').forEach(label=>label.hidden=+label.dataset.seat>+fields.count.value);
-    if(practice){
-      const roster=[...form.querySelectorAll('[name=opponent]')];
-      if(!e||e.target===fields.aiCount)roster.forEach((el,i)=>el.checked=i<Number(fields.aiCount.value));
-      if(e?.target.name==='opponent'){
-        if(!roster.some(el=>el.checked))e.target.checked=true;
-        fields.aiCount.value=roster.filter(el=>el.checked).length;
-      }
-      const watch=Number(fields.aiCount.value)===4;
-      fields.name.disabled=fields.name.parentElement.hidden=watch;
-      form.querySelector('[type="submit"]').firstChild.textContent=watch?'Watch game':'Start game';
-      if((e?.target===fields.aiCount||e?.target.name==='opponent')&&!fields.openHand.dataset.edited)fields.openHand.checked=watch;
-      if(e?.target===fields.openHand)fields.openHand.dataset.edited='yes';
-    }
-    if(online)for(const field of [fields.count,fields.openHand,fields.shuffle]){
-      field.disabled=field.parentElement.hidden=!!fields.room.value.trim();
-    }
-  }
-  form.addEventListener('input',refresh);refresh();
-  form.onsubmit=ev=>{
-    ev.preventDefault();
-    const fields=new FormData(form),d=Object.fromEntries(fields);
-    const name=d.name?.trim()||'Player 1',count=+d.count||2,shuffle=!!d.shuffle,openHand=!!d.openHand;
-    const spectator=practice&&+d.aiCount===4;
-    if(!spectator)write('name',name);
-    if(online){
-      let url;
-      try{url=new URL(d.url);if(!['ws:','wss:'].includes(url.protocol))throw Error();}catch{return tell('Enter a ws:// or wss:// server address.')}
-      write('roomUrl',url.href);
-      join(url.href,d.room.trim()?{type:'join',name,room:d.room.trim().toUpperCase()}:{type:'create',name,count,shuffle,openHand});
-      return;
-    }
-    const chosen=rivals.filter(r=>fields.getAll('opponent').includes(r.id));
-    const names=practice?[...(spectator?[]:[name]),...chosen.map(r=>r.name)]:[name,...Array.from({length:count-1},(_,i)=>d['name'+(i+2)].trim()||'Player '+(i+2))];
-    const plans=practice?[...(spectator?[]:[null]),...chosen.map(r=>r.id)]:[];
-    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
-    loadLocal({mode:type,state:newGame({names,shuffle,seed}),spectator,openHand,pace:d.aiPace,plans});
-  };
+    <button type="submit" class="solid">Connect to table${icon('next')}</button></form>`);
+ const form=$('setup'),fields=form.elements;
+ form.addEventListener('input',()=>{
+   for(const field of [fields.count,fields.openHand,fields.shuffle]){
+     field.disabled=field.parentElement.hidden=!!fields.room.value.trim();
+   }
+ });
+ form.onsubmit=ev=>{
+   ev.preventDefault();
+   const d=Object.fromEntries(new FormData(form)),name=d.name.trim()||'Player 1';
+   let url;
+   try{url=new URL(d.url);if(!['ws:','wss:'].includes(url.protocol))throw Error();}catch{return tell('Enter a ws:// or wss:// server address.')}
+   write('name',name);write('roomUrl',url.href);
+   join(url.href,d.room.trim()?{type:'join',name,room:d.room.trim().toUpperCase()}:
+     {type:'create',name,count:+d.count,shuffle:!!d.shuffle,openHand:!!d.openHand});
+ };
 }
 function join(url,request){
   net?.close();
@@ -256,15 +237,19 @@ function join(url,request){
 }
 function loadLocal(save,resuming=false){
   hide();s=save.state;mode=save.mode;lesson=save.lesson??null;tip=null;history=[];
-  openHand=!!save.openHand;spectator=mode==='practice'&&!!save.spectator;
+  openHand=!!save.openHand;
   plans=save.plans??[];planNotes=save.planNotes??{};
+  // Earlier practice saves and the guided lesson predate per-seat plans.
+  humans=lesson?[0]:mode==='hotseat'?s.players.map(p=>p.id):
+    plans.length?s.players.filter(p=>!plans[p.id]).map(p=>p.id):save.spectator?[]:[0];
+  spectator=!humans.length;
   pace=save.pace||'normal';aiPaused=!!save.aiPaused;aiReview=save.aiReview??null;botResult=save.botResult??null;
   pinned=save.pinned??null;following=openHand&&(save.following??true);
   lastFilm=recoverMove(save.replay,s,openHand?save.replay?.before.actor:seat());
   mount();render();persist();
   if(lastFilm&&watching()&&autoBoards&&!lesson.paused)replayMove(true);
   if(lastFilm&&observingAI()&&liveBoards)replayMove(true);
-  if(resuming&&mode==='hotseat'&&!openHand&&s.phase!=='end')handoff();
+  if(resuming&&privatePass()&&myTurn()&&s.phase!=='end')handoff();
 }
 function persist(){
  const replay=(lesson||observingAI())&&lastFilm?{before:lastFilm.before,option:lastFilm.option}:undefined;
@@ -417,8 +402,8 @@ function drawView(){
    const back=$('panel').querySelector('.return-hand');
    if(back)back.hidden=mine.id===seat();
  }
- const hidden=spectator&&!openHand;
- const label=openHand||hidden||mode==='hotseat'?mine.name+'’s flock':'Your flock';
+ const hidden=seat()<0&&!openHand;
+ const label=openHand||hidden||humans.length>1?mine.name+'’s flock':'Your flock';
  const faces=hidden?`<span class="closed-cards">${icon('card')}${mine.hand.length} cards · Private hand</span>`:mine.hand.map(k=>handCard(k)).join('');
  $('tray').innerHTML=`<div class="handinfo"><b>${esc(label)}</b><small>${mine.deck.length} draw · ${mine.discard.length} out</small>
     ${cmd('station','Player board','home','tbutton',openHand?mine.name+' · Player board':'Player board')}</div>
@@ -446,7 +431,7 @@ function drawAI(){
  const who=s.players[onStage()];
  const plan=plans[who.id],intro=rivals.find(r=>r.id===plan)?.route;
  $('panel').innerHTML=turnStrip()+practicePanel(who,botResult,pace,aiPaused,aiReview,
-   s.phase==='end'?'See final scores':isBot()?'Watch '+player().name:'Take my turn',spectator,
+   s.phase==='end'?'See final scores':isBot()?'Watch '+player().name:privatePass()?'Pass to '+player().name:'Take my turn',spectator,
    planBadge(s,who.id,plan,planNotes),intro);
 }
 function render(move=null,showing=false){
@@ -482,7 +467,7 @@ function render(move=null,showing=false){
  if(ai)drawAI();
  else $('panel').innerHTML=watch?turnStrip()+observePanel(s,lesson,playThrough,null,openHand):`${turnStrip()}${lesson&&!end?tutorialHeader(s,lesson,tip,isBot(),prompt):prompt}
    <div class="options ${tip?'lessonOptions':''}">
-    ${openHand&&safe&&!end?cmd('followSeat',mode==='hotseat'?esc(p.name)+'’s turn · Show hand':'Your turn · Show my hand','card','return-hand'):''}
+    ${openHand&&safe&&!end?cmd('followSeat',humans.length>1?esc(p.name)+'’s turn · Show hand':'Your turn · Show my hand','card','return-hand'):''}
     ${end?cmd('score','View final scores','certificate','solid'):tip?guidedOptions():componentLink()+optionList()}
    </div>
    <footer class="panelFoot"><button class="marketClock" data-do="learn:bonus" title="Learn how the bonus market ends the game">Bonus market &nbsp; ${s.marker===7?'Closed':(s.marker+1)+' / 7'}</button><div class="track">${s.bonusMarket.map((row,i)=>'<i class="'+(i<s.marker?'past':i===s.marker?'current':'')+'"></i>').join('')}</div>
@@ -551,12 +536,12 @@ function run(o,automatic=false){
    if(automatic)lesson=recordStep(lesson,old,o,s,result,!isBot());
    else if(isBot())lesson={...lesson,watching:true,rowan:{turn:s.turn,events:[]}};
  }
- const passing=mode==='hotseat'&&!openHand&&actor()!==who&&s.phase!=='end';
+ const passing=privatePass()&&!automatic&&(actor()!==who||s.phase==='end');
  recordFilm(old,o,result,passing);
  if(automatic&&lesson&&lastFilm)lesson.rowan.events.at(-1).replay={before:old,option:o};
  persist();
  render(o.path?.length>1?{player:old.active,path:o.path,sea:!!o.sea}:null,!!lastFilm&&followBoards());
- if(passing){cancelEffects();handoff();return}
+ if(passing&&myTurn()&&s.phase!=='end'){cancelEffects();handoff();return}
  present(before,o,old,result);
 }
 function present(before,o,old,result){
@@ -598,7 +583,9 @@ function stepBot(){
  if(aiReview){
    aiReview=botResult=null;
    if(!isBot())aiPaused=false;
-   persist();render();return;
+   persist();render();
+   if(privatePass()&&myTurn()&&s.phase!=='end')handoff();
+   return;
  }
  if(!isBot())return;
  const o=suggest(s,opts,plans[actor()]);
@@ -627,6 +614,7 @@ function skipBot(){
  }
  if(!isBot())aiPaused=false;
  lastFilm=botResult=null;manualSea=null;cancelEffects();persist();render();
+ if(privatePass()&&myTurn()&&s.phase!=='end')handoff();
 }
 function select(o){
  if(!o||busy||observingAI()||watching()||spectator)return;
@@ -642,7 +630,7 @@ function showScore(){
  const totals=net?remote.scores:s.players.map((p,i)=>score(s,i)),best=Math.max(...totals.map(o=>o.total));
  const winners=s.players.filter((_,i)=>totals[i].total===best);
  cancelEffects();
- open('Final scores',`${scoreHeading(winners,best)}
+ open('Final scores',`${scoreHeading(winners,best,s.players.length===1)}
  ${marginHTML(s,totals)}
  ${plans.length?cmd('plans','How each strategy scored','star','outline plan-end'):''}
  ${lesson?finishLesson(s,lesson,totals[0])+strategyFinish(s,lesson):''}
@@ -694,7 +682,7 @@ function undo(){
  const prior=history.pop();s=prior.state;planNotes=prior.planNotes??{};
  if(lesson)lesson={...prior.lesson,paused:lesson.paused};
  manualSea=null;persist();render();
- if(mode==='hotseat'&&!openHand&&prev!==actor())handoff();
+ if(privatePass()&&prev!==actor())handoff();
 }
 function preview(e){
  if(!world||busy||modal.className||isBot())return;
@@ -778,7 +766,7 @@ document.addEventListener('click',e=>{
  const [k,...rest]=el.dataset.do.split(':'),id=rest.join(':');
  if(k==='close'||k==='guideBack'){
    if(modal.querySelector('.vpAfter'))return showStrategy();
-   const pass=modal.classList.contains('lock')&&mode==='hotseat';
+   const pass=modal.classList.contains('lock')&&privatePass();
    if(k==='guideBack')dismiss();else leaveGuide();
    if(pass&&lastFilm&&liveBoards)replayMove();
    return;

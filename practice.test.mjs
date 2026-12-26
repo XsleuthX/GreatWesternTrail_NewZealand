@@ -6,7 +6,7 @@ import {suggest} from './practice.js'
 const rivals=['Rowan','Ari','Ben','Rose']
 
 test('Four computer players occupy the entire table',()=>{
-  assert.throws(()=>newGame({names:['You',...rivals]}),/two to four/)
+  assert.throws(()=>newGame({names:['You',...rivals]}),/one to four/)
 })
 
 for (const count of [2,3,4]) {

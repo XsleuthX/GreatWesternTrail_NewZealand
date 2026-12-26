@@ -14,13 +14,14 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
  const field=name=>page.locator('#setup [name="'+name+'"]');
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('trail.nz.1.save')));
  const idle=()=>page.waitForFunction(()=>document.querySelector('#app:not(.busy) .game')&&!document.querySelector('#demonstration[data-mode="playing"]'));
- const submit=async()=>{await page.locator('#setup button').click();await idle();return saved()};
+ const submit=async()=>{await page.locator('#setup button[type=submit]').click();await idle();return saved()};
+ const lineup=['shepherd','builder','sailor','shearer'];
  const hands=async(p,selector='#tray')=>{
    const names=await page.locator(selector+' .card strong').allTextContents();
    assert.deepEqual(names,p.hand.map(id=>cards[id].name),'Visible cards for '+p.name);
  };
  const step=async state=>{
-   const next=suggest(state,undefined,['shepherd','builder','sailor','shearer'][state.actor]);
+   const next=suggest(state,undefined,lineup[state.actor]);
    const expected=JSON.parse(JSON.stringify(act(state,next.id)));
    await click('nextAI');await idle();
    assert.deepEqual((await saved()).state,expected,'One AI choice per click · '+next.id);
@@ -32,7 +33,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
    for(const count of [1,2,3]){
      const pace=['normal','slow','step'][count-1];
      await click('practice');
-     await field('aiCount').selectOption(String(count));
+     await field('count').selectOption(String(count+1));
      await field('aiPace').selectOption(pace);
      await field('name').fill('Morgan');
      assert.equal(await field('openHand').isChecked(),false);
@@ -44,6 +45,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
      assert.equal(game.openHand,count>1);
      assert.equal(game.state.players.length,count+1);
      assert.equal(game.state.players[0].name,'Morgan');
+     assert.deepEqual(game.plans,[null,...lineup.slice(0,count)]);
      assert.equal(await page.locator('.pv-seat').count(),count>1?count+1:0);
      assert.ok(await page.locator('#panel .choice').count());
      await hands(game.state.players[0]);
@@ -65,8 +67,10 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
    await page.reload();
 
    await click('practice');
-   await field('aiCount').selectOption('4');
-   assert.ok(await field('name').isDisabled());
+   await field('count').selectOption('4');
+   await page.locator('#setup button[data-role=ai][data-seat="0"]').click();
+   assert.equal(await page.locator('#setup input[name=name]:enabled:visible').count(),0);
+   for(const [i,id] of lineup.entries())await field('plan'+i).selectOption(id);
    assert.ok(await field('openHand').isChecked());
    await field('aiPace').selectOption('step');
    const watch=await submit();
@@ -75,6 +79,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require
    assert.equal(watch.spectator,true);
    assert.equal(watch.openHand,true);
    assert.equal(watch.state.players.length,4);
+   assert.deepEqual(watch.plans,lineup);
    assert.equal(await page.locator('.pv-seat').count(),4);
    assert.equal(await page.locator('#panel .choice').count(),0);
    await page.waitForTimeout(1800);

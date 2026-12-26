@@ -1,4 +1,4 @@
-import {cards, jobPrices, bonusPrices} from './engine.js'
+import {cards, jobPrices, bonusPrices, marketSize} from './engine.js'
 import {workerTypes} from './actions.js'
 import {esc, photo, icon, cardDetail} from './ui.js'
 
@@ -49,7 +49,7 @@ export function cardFace(id){
 // The board is a view of the same legal choices as the turn panel. No click
 // submits a choice until the player selects a separate action in the inspector.
 export function marketBoard(s,seat,options=[],section=''){
- const p=s.players[seat],total=s.players.length
+ const p=s.players[seat],total=marketSize(s)
  const phase=s.pending[0]?.type
  const auto=({market:'sheep',specialSheep:'sheep',objective:'cards',foresightA:'foresight',foresightB:'foresight'})[phase]||'boards'
  const tab=Object.hasOwn(sections,section)?section:auto

@@ -22,7 +22,13 @@ Choose **Learn to play · Tutorial**. The first five turns show how an early dec
 
 ## Other ways to play
 
-Choose **Play or watch · 1–4 AIs**. Set the computer player count or select individual opponents by name. With one to three opponents you have a seat. Selecting four starts a spectator game. Each computer player works from the same legal actions as a human and sees only its own hand when choosing a move.
+Choose **Play or watch · 1–4 players** and select the total number of players. Switch each seat to **Human** or **AI**. The seat order sets the turn order. An AI can take the first turn.
+
+- Name the people sharing your screen and choose a strategy for each AI. Picking a rival already at the table swaps the two strategies.
+- Set every seat to **AI** to watch a complete game. Try two rivals head to head or three different plans at once. Spectators see all hands by default.
+- A single **Human** or **AI** plays a solo score challenge. One rider uses the two-player markets and scores at the end of the turn that closes the bonus market. This is a house variant.
+
+Each computer player works from the same legal actions as a human and sees only its own hand when choosing a move.
 
 | Rival | Plan | What to watch |
 | --- | --- | --- |
@@ -35,11 +41,11 @@ Select **Compare** on the active rival’s strategy badge to see everyone’s pl
 
 - **Normal** plays automatically. **Slow** allows at least five seconds to read each result after its animation ends. **Step by step** waits for **Next action**, including after the last action of a turn. Change pace during an AI turn or in the game menu.
 - **Pause** holds the next decision. **Finish turn** fast-forwards the current AI only. Open the turn history to revisit recent transfers.
-- **Pass and play** supports two to four people on the same screen. Private tables conceal the incoming hand until the next player confirms. Choose **Continue** to resume a saved game or spectator match.
+- **Pass and play** opens the same setup with human seats selected. When several people share private hands, the screen conceals the next hand until its owner confirms. AI turns and recaps hide the hands. Choose **Continue** to resume a saved game or spectator match.
 
 ## Open hands
 
-Select **Open hands** when starting a tutorial, practice game, pass-and-play game or online room. It starts selected for a four-AI match. Draw piles remain face down. On a shared screen, open tables omit the handoff cover.
+Select **Open hands** when starting a tutorial, practice game, pass-and-play game or online room. It starts selected for an all-AI match. Draw piles remain face down. On a shared screen, open tables omit the handoff cover.
 
 Select a name to view that player’s hand, resources and station. The eye marks the player you are viewing. **Turn** marks who can act. Pinning a player pauses automatic AI decisions while you inspect. **Follow turn** switches the view with the active player. Press **Resume** to restart automatic play. **All players** compares hands, workers and tokens side by side. Tap a card or token for its guide, or select **Player board** for the full layout.
 
@@ -103,7 +109,7 @@ For the optional Chrome integration tests, install Playwright with `npm install 
 - `lesson.js`, `coach.js` and `tutorial-ui.js` provide the opening, adaptive tips and notebook. The tutorial uses the normal rules.
 - `transfers.js` identifies the pieces and slots that changed. `teaching-table.js` and `playback.js` display those changes from the same components as the interactive boards. `strategy.js` compares legal choices and scoring routes.
 - `board-choice.js` presents the available pieces during a regular turn. `piece-help.js` and `token-guide.js` connect a slot, transfer or receipt with its effects and possible strategies.
-- `player-view.js` renders the seat selector and open table. `observe.js` displays AI decisions and their effects. `practice.js` and `rival-policy.js` choose legal actions. `rivals.js` explains public decisions and records progress.
+- `seating.js` sets up local players and their strategies. `player-view.js` renders the seat selector and open table. `observe.js` displays AI decisions and their effects. `practice.js` and `rival-policy.js` choose legal actions. `rivals.js` explains public decisions and records progress.
 - `turn-track.js`, `score-preview.js` and `compare.js` turn the current legal choices into a turn guide, scoring previews and tutorial comparisons.
 - `board.js`, `world.js`, `scenery.js` and `table.js` handle the routes and views.
 - `map-art.mjs` and `tile-art.mjs` draw the map and tile designs. The cover and flock portraits are original generated artwork. The build uses only repository artwork.

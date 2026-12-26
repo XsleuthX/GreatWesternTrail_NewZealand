@@ -28,13 +28,16 @@ export const cards = {
 }
 const fromCounts = source => Object.entries(source).flatMap(([id,values]) => Array(values[3]).fill(id))
 const repeat = (n,make) => Array.from({length:n},(_,i)=>make(i))
-const palette = ['#c24c37','#2973ad','#e5aa29','#ece4cb']
+export const palette = ['#c24c37','#2973ad','#e5aa29','#ece4cb']
 const sites = [...'ABCDEFGH']
 export const siteNames = {
   A:'Hire workers', B:'Explore and sail', C:'Invest in bonuses', D:'Build on the trail',
   E:'Shear sheep', F:'Buy market sheep', G:'Sail and trade', H:'Trade and clear hazards'
 }
 const stepTarget = n => n===3 ? 4 : 6
+// A lone rider plays for a score on the two-player markets. Turn order
+// always uses the actual number of players, with no dummy opponent.
+export const marketSize = s => Math.max(2,s.players.length)
 const sheepTarget = n => [0,0,9,11,14][n]
 export const bonusPrices = [7,6,8,5,8,7,6]
 export const jobPrices = [8,7,7,6,5]
@@ -91,7 +94,7 @@ function context(s,p) {
   return ctx
 }
 function refill(s) {
-  while (s.sheepStack.length && s.sheepMarket.length<sheepTarget(s.players.length))
+  while (s.sheepStack.length && s.sheepMarket.length<sheepTarget(marketSize(s)))
     s.sheepMarket.push(s.sheepStack.pop())
   const breeds=Object.keys(market)
   s.sheepMarket.sort((a,b)=>breeds.indexOf(a)-breeds.indexOf(b))
@@ -123,7 +126,7 @@ function placeA(s,tile) {
 function placeB(s,tile) {
   if (s.finalBy!==null) return
   const row=s.bonusMarket[s.marker]
-  const col=row.indexOf(null,4-s.players.length)
+  const col=row.indexOf(null,4-marketSize(s))
   if (col<0) throw Error('No open space in active bonus row')
   row[col]=tile
   if (col!==3) return
@@ -138,11 +141,12 @@ function placeB(s,tile) {
   }
   if (s.marker===7) {
     s.finalBy=s.active
-    record(s,s.players[s.active].name+' claimed the 5-point market token. Each other player has one last turn.')
+    record(s,s.players[s.active].name+' claimed the 5-point market token. '+
+      (s.players.length===1?'Finish this turn to score.':'Each other player has one last turn.'))
   }
 }
 export function newGame({names=['Player 1','Player 2'],seed=Date.now(),shuffle:randomSetup=false}={}) {
-  if (!Array.isArray(names) || names.length<2 || names.length>4) throw Error('Choose two to four players')
+  if (!Array.isArray(names) || names.length<1 || names.length>4) throw Error('Choose one to four players')
   const s={
     seed:Number(seed)>>>0,turn:1,round:1,active:0,phase:'first',pending:[],log:[],prompt:'',
     finalBy:null,flipped:false,buildings:{},hazards:{},marker:0,used:[],closed:false,
@@ -167,15 +171,16 @@ export function newGame({names=['Player 1','Player 2'],seed=Date.now(),shuffle:r
   s.sheepStack=shuffle(s,fromCounts(market))
   refill(s)
   s.bonusStacks=shuffle(s,repeat(10,i=>i+1)).slice(0,4).sort((a,b)=>a-b).map(i=>'Bonus'+i)
-  for (const id of s.bonusStacks) s.supply[id]=[0,0,3,5,6][names.length]
+  const size=marketSize(s)
+  for (const id of s.bonusStacks) s.supply[id]=[0,0,3,5,6][size]
   s.bagA=shuffle(s,supplyA())
   s.bagB=shuffle(s,createBonusBag())
-  for (let count=0;count<10+names.length;) {
+  for (let count=0;count<10+size;) {
     const tile=s.bagA.pop()
     if (placeA(s,tile)) count++
     else s.bagA.unshift(tile)
   }
-  for (let i=0;i<2*names.length-1;i++) placeB(s,s.bagB.pop())
+  for (let i=0;i<2*size-1;i++) placeB(s,s.bagB.pop())
   s.foresightA=[s.bagA.pop(),s.bagA.pop()]
   s.foresightB=[s.bagB.pop(),s.bagB.pop()]
   initPorts(s,context(s,s.players[0]))
@@ -268,7 +273,8 @@ function endTurn(s) {
     s.prompt='Final scores'
     const totals=s.players.map((_,i)=>score(s,i).total)
     s.winners=s.players.filter(p=>totals[p.id]===Math.max(...totals)).map(p=>p.id)
-    record(s,'Final scores · '+s.winners.map(i=>s.players[i].name).join(' and ')+' won with '+Math.max(...totals)+' VP.')
+    record(s,s.players.length===1?'Final score · '+p.name+' scored '+totals[0]+' VP.':
+      'Final scores · '+s.winners.map(i=>s.players[i].name).join(' and ')+' won with '+Math.max(...totals)+' VP.')
     return
   }
   s.active=next

@@ -198,9 +198,10 @@ export function celebrate(before,old,next,o,event,{fast,watch}){
    animate(find('.track'),[{transform:'scale(.91)'},{transform:'scale(1.15)',background:'#ffd679',offset:.47},{transform:'none'}],820,200);
  }
 }
-export function scoreHeading(winners,best){
- return `<div class="winning"><span class="rosette"><i></i>${emblem('star')}</span><div><div class="kicker">Final tally</div>
- <h3>${winners.map(p=>esc(p.name)).join(' &amp; ')} ${winners.length>1?'tie':winners[0].name==='You'?'win':'wins'} · ${best} VP</h3></div></div>`;
+export function scoreHeading(winners,best,solo=false){
+ const result=solo?'':winners.length>1?' tie':winners[0].name==='You'?' win':' wins';
+ return `<div class="winning"><span class="rosette"><i></i>${emblem('star')}</span><div><div class="kicker">${solo?'Solo score challenge':'Final tally'}</div>
+ <h3>${winners.map(p=>esc(p.name)).join(' &amp; ')}${result} · ${best} VP</h3></div></div>`;
 }
 export function scoreCeremony(modal,fast){
  modal.querySelector('.sheet').classList.add('results');

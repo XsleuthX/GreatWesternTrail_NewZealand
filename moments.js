@@ -152,6 +152,8 @@ export function describeMove(before,option,after){
   }
   if(type==='endTurn'){
     const final=a.finalBy!==null;
+    if(final&&a.players.length===1)return say('Finished the score challenge','Final turn · No refill',
+      'The market is full. Your total includes the 5 VP market token.','star');
     return say(b.phase==='end'?'Finished the game':'Ended the turn',
       final?'Final round · No refill':n>0?'Drew '+count(n,'card'):'No refill needed',
       final?'The last market row gives every other player one final turn.':'Cards kept in hand stay there while empty spaces refill up to the hand limit.','card');
@@ -310,9 +312,10 @@ export function describeMove(before,option,after){
   if(type==='foresightB'){
     if(a.finalBy!==null)return say('Set aside a bonus tile','Returned to the trailhead','The market is closed for the remaining final turns.','star');
     const complete=b.marker>a.marker,last=b.finalBy!==null;
+    const finish=a.players.length===1?'The market token earns 5 VP. End this turn to see your score.':'Each other player now has one final turn.';
     return say(last?'Claimed the market token':complete?'Completed bonus row '+b.marker:'Added a bonus tile',
       join(!complete&&'Row '+(a.marker+1)+' of 7','Returned to the trailhead'),
-      last?'Each other player now has one final turn.':b.flipped!==a.flipped?'Buildings B, C, G and H now offer their second set of actions.':
+      last?finish:b.flipped!==a.flipped?'Buildings B, C, G and H now offer their second set of actions.':
       complete?'Everyone can now invest in tiles from this completed row.':'The tile becomes available for purchase when the row fills.','star');
   }
   if(type==='empty')return say('Supply exhausted','No tile to place','Wellington continues with the next step.','bag');

@@ -1,4 +1,4 @@
-import {cards,score} from './engine.js';
+import {cards,score,marketSize} from './engine.js';
 import {posts,harbours,masters,objectiveCards,portChoices,sockets} from './ports.js';
 
 // Only price known pieces. A score for a whole hand would leak hidden cards,
@@ -143,7 +143,7 @@ export function scorePreview(s,o,seat=s.actor??s.active){
   if(kind==='local'&&key==='hazards')return pathPoints(s,p,2*Math.floor(p.hazards.length/2));
   if(kind==='aux'&&key==='path')return pathPoints(s,p,Number(index));
   if((kind==='worker'||kind==='card')&&key==='path')return pathPoints(s,p,1);
-  if(kind==='foresightB'&&s.finalBy===null&&s.marker===6&&s.bonusMarket[6].indexOf(null,4-s.players.length)===3)
+  if(kind==='foresightB'&&s.finalBy===null&&s.marker===6&&s.bonusMarket[6].indexOf(null,4-marketSize(s))===3)
     return change(5,'Market token · Final round');
   return null;
 }
