@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs",
-    "test:browser": "node check.cjs && node match.cjs && node online-check.cjs && node tutorial-check.cjs && node components-check.cjs && node playback-check.cjs && node paths-check.cjs",
+    "test:browser": "node check.cjs && node match.cjs && node online-check.cjs && node tutorial-check.cjs && node components-check.cjs && node playback-check.cjs && node paths-check.cjs && node live-check.cjs",
     "test": "node --test",
     "serve": "node server.mjs"
   },

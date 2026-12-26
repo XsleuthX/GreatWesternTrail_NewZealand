@@ -1,4 +1,5 @@
 import {esc,icon,photo} from './ui.js';
+import {tokenHint} from './token-guide.js';
 
 // One display lifetime per choice. A new action or an undo clears the previous
 // effects without touching the authoritative card order, clocks or totals.
@@ -33,7 +34,9 @@ export function emblem(key){
 export function changesHTML(changes){
  return changes.length?`<div class="resultChips">${changes.map(({key,delta,label},i)=>{
    const n=(delta>0?'+':delta<0?'−':'')+(key==='goldcoin'?'£':'')+(delta===0?'':Math.abs(delta));
-   return `<span class="change ${delta<0?'spent':key==='star'?'won':''}" style="--seq:${i}">${icon(key)}<strong>${n}</strong>${key==='goldcoin'?'':esc(label)}</span>`;
+   const topic=key==='people'?label.toLowerCase():label==='Sheep'?'sheep':
+     ({path:'rider',map:'path',bag:'wool',home:'house',book:'objective',star:'vp',card:'hand',goldcoin:'money',certificate:'cert'})[key]||key;
+   return `<button type="button" class="change ${delta<0?'spent':key==='star'?'won':''}" data-do="learn:${esc(topic)}" title="${esc(tokenHint(topic))}" style="--seq:${i}">${icon(key)}<strong>${n}</strong>${key==='goldcoin'?'':esc(label)}</button>`;
  }).join('')}</div>`:'';
 }
 function float(html,pos,cls=''){

@@ -27,6 +27,11 @@ Drag to pan, scroll or pinch to zoom, and use the target icon to follow the acti
 
 ## Playing with the pieces
 
+- In regular games, the relevant board opens for decisions such as hiring, buying sheep or releasing a disc. Tap a piece to inspect it before committing. **Trail** returns to the map, and the side panel stays available.
+- Watch a transfer between two board close-ups. The highlighted slots show where each piece starts and lands. Select the question mark, either board or a change in the receipt to learn what the piece does. The animation pauses while you read. Use the back arrow to return to the previous explanation.
+- The **Token guide** in the game menu has 27 illustrated entries. Select **Paths to victory** for a comparison based on your own station. These links explain the rules and leave the current move untouched.
+- **Replay pieces** repeats the latest transfer. **Turn history** holds up to 12 recent transfers in the current session. Passing the screen clears earlier replays and conceals the outgoing hand. Room observers see private draws face down.
+- The camera follows travel in both the 3D and overhead views. **Stop opening boards automatically** keeps the map visible. This preference is separate from the tutorial setting.
 - **Player board** shows discs, uncovered abilities, workers, gold, certificates and linked storehouses. Select a piece for a hint. A gold outline marks an available choice. Confirm in the information panel to use it.
 - **My tiles & goals** shows requirements, known progress and building supplies. **Flock & table** shows the Pathfinder track and your cards. The draw pile stays face down.
 - **Markets** lets you browse the job and bonus grids, sheep, objectives, bonus cards and foresight. **Shipping** shows the trading posts, harbour slots and sea routes. Use highlighted pieces to choose actions directly.
@@ -35,6 +40,8 @@ Drag to pan, scroll or pinch to zoom, and use the target icon to follow the acti
 ## Online rooms
 
 The GitHub Pages site runs the tutorial, computer opponent and pass-and-play modes on its own. Two to four remote players need the same running Node room server. Each move is checked by that server. It stores the room and sends each player a view containing their own hand.
+
+The current room server includes the chosen public Foresight B slot in the update for that move. Older servers still work, although a replacement with the same face can make that slot ambiguous for observers.
 
 To try a room on one computer, install Node 24, clone this repository and run the following in its directory.
 
@@ -71,6 +78,7 @@ For the optional Chrome integration tests, install Playwright with `npm install 
 - `engine.js`, `actions.js` and `ports.js` implement legal choices, costs, deliveries and scoring.
 - `lesson.js`, `coach.js` and `tutorial-ui.js` provide the opening, adaptive tips and notebook. The tutorial uses the normal rules.
 - `transfers.js` identifies the pieces and slots that changed. `teaching-table.js` and `playback.js` display those changes from the same components as the interactive boards. `strategy.js` compares legal choices and scoring routes.
+- `board-choice.js` presents the available pieces during a regular turn. `piece-help.js` and `token-guide.js` connect a slot, transfer or receipt with its effects and possible strategies.
 - `board.js`, `world.js`, `scenery.js` and `table.js` handle the routes and views.
 - `map-art.mjs` and `tile-art.mjs` draw the map and tile designs. The cover and flock portraits are original generated artwork. The build uses only repository artwork.
 - `server.mjs` and `network.js` handle shared rooms. The standalone browser page does not need a server for local modes.

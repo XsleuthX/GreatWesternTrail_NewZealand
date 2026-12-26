@@ -11,7 +11,7 @@ import {posts,sockets} from './ports.js';
 // Use a fixed physical scale even on narrow screens, then frame the active slot.
 const spot=(node,key)=>[...node.querySelectorAll('[data-spot]')].find(e=>e.dataset.spot===key);
 let rules;
-function decorate(root){
+export function decorate(root){
  if(!rules){
    const source=[...document.querySelectorAll('head style')].map(s=>s.textContent).join('\n');
    rules=new CSSStyleSheet();rules.replaceSync(source);
@@ -61,14 +61,14 @@ function pile(key,n,face,subtitle){
  return `<div class="tt-stack" data-spot="${key}"><div>${n?face:'<i class="tt-empty">'+icon('card')+'</i>'}</div>
  <b>${esc(subtitle)}</b><small>${n} ${n===1?'card':'cards'}</small></div>`;
 }
-function hand(p,focus){
- const privateHand=p.id!==0;
+function hand(p,focus,viewer){
+ const privateHand=p.id!==viewer;
  const face=k=>cards[k]?.type==='objective'?cardFace(k):photo(k,'tt-face')||back;
  const handCount=Math.max(1,p.hand.length);
  const spread=Array.from({length:handCount},(_,i)=>{
-   const k=p.hand[i];
-   return `<div data-spot="hand:${i}" class="tt-held">${!k?'<i class="tt-empty"></i>':privateHand?back:face(k)}
-     <strong>${!k?'Empty':privateHand?'Face down':esc(cards[k]?.name||k)}</strong></div>`;
+   const empty=i>=p.hand.length,k=privateHand?null:p.hand[i];
+   return `<div data-spot="hand:${i}" class="tt-held">${empty?'<i class="tt-empty"></i>':!k?back:face(k)}
+     <strong>${empty?'Empty':!k?'Face down':esc(cards[k]?.name||k)}</strong></div>`;
  }).join('');
  return `<div class="tt-flock">
  <div data-spot="hand" class="tt-hand" style="--cols:${Math.min(5,handCount)}">${spread}</div>
@@ -86,10 +86,10 @@ function trail(s){
    return `<div data-spot="${esc(id)}" style="left:${x/25.92}%;top:${y/38.87}%">${piece?photo(piece):icon('home')}</div>`;
  }).join('')}</div>`;
 }
-function snapshot(endpoint,state,seat){
+function snapshot(endpoint,state,seat,viewer){
  const {board,spot:key}=endpoint,p=state.players[seat];
  // Only public areas can appear in the opponent's collection or station.
- const clean=seat===0?state:{...state,players:state.players.map(q=>({...q,hand:[],discard:[],deck:[]}))};
+ const clean={...state,players:state.players.map(q=>q.id===viewer?q:{...q,hand:[],discard:[],deck:[]})};
  let html='',pick='';
  switch(board){
    case 'station':case 'path':
@@ -100,7 +100,7 @@ function snapshot(endpoint,state,seat){
    case 'posts':case 'harbours':
      html=shippingBoard(clean,seat,[],board);pick=board==='posts'?'.sh-docks':'.sh-map';break;
    case 'collection':html=collection(clean,seat);pick='.co-tiles,.co-sleeves';break;
-   case 'hand':html=hand(p,key);break;
+   case 'hand':html=hand(p,key,viewer);break;
    case 'bank':html=bank();break;
    case 'trail':html=trail(state);break;
  }
@@ -137,11 +137,11 @@ function locate(snapshot,endpoint,seat){
 }
 // Reserve the same visual coordinates for both states. The overlay never
 // draws into the game canvas, and cannot become another way to change state.
-export function lens(host,endpoint,before,after,seat,source,preview,move){
+export function lens(host,endpoint,before,after,seat,source,preview,move,viewer=0){
  const root=host.attachShadow({mode:'closed'});decorate(root);
  const isHand=endpoint.board==='hand'&&endpoint.spot.startsWith('hand');
- const first=snapshot(endpoint,before,seat);
- const last=preview?null:snapshot(endpoint,after,seat)||(source&&isHand?snapshot({...endpoint,spot:'hand'},after,seat):null);
+ const first=snapshot(endpoint,before,seat,viewer);
+ const last=preview?null:snapshot(endpoint,after,seat,viewer)||(source&&isHand?snapshot({...endpoint,spot:'hand'},after,seat,viewer):null);
  const main=(source?first:last)||first||last;
  const {board,spot:key}=endpoint;
  const mount=document.createElement('div');mount.className='tt-lens';root.append(mount);

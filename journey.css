@@ -1,0 +1,22 @@
+/* Map chips are already bound to their new positions as the journey starts. */
+.view[data-travelling="0"] .pin [data-player="0"],
+.view[data-travelling="1"] .pin [data-player="1"],
+.view[data-travelling="2"] .pin [data-player="2"],
+.view[data-travelling="3"] .pin [data-player="3"]{visibility:hidden}
+#scene:has(.flat){background:repeating-linear-gradient(6deg,#ffedb108 0 2px,transparent 2px 7px),radial-gradient(ellipse at center,#487169,#21423d)}
+.flat{left:0;top:0;box-shadow:0 0 0 2px #cb9e5c,0 0 38px #0519118c;transform-origin:0 0}
+.flat>img{display:block;pointer-events:none}
+.flat-route{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.flat-route path{fill:none;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.flat-route .jr-shadow{stroke:#4a33249c;stroke-width:7px}
+.flat-route .jr-path{stroke:#fff1b7;stroke-dasharray:2px 9px;stroke-width:4px}
+.flat-route .jr-crossed{stroke:var(--jr-color);stroke-width:4px;stroke-dasharray:1}
+.jr-token{position:absolute;top:0;left:0;z-index:1;--jr-size:clamp(40px,6.4vmin,62px);width:var(--jr-size);height:var(--jr-size);border-radius:50%;color:var(--jr-color);transform-origin:center;transition:none;isolation:isolate}
+.jr-token svg{position:absolute;inset:0;display:block;height:100%;width:100%;filter:drop-shadow(0 3px 1px #18261b75);pointer-events:none}
+.jr-token .jr-stamp{transform-origin:50% 50%}
+.jr-token:enabled:hover,.jr-token:focus-visible{box-shadow:0 0 0 3px #fff6be,0 0 0 6px #674529bf;outline:0}
+.jr-token:disabled{pointer-events:none;opacity:1}
+.jr-token::before,.jr-wave{display:block;position:absolute;pointer-events:none;inset:0;border-radius:50%}
+.jr-token::before{content:"";background:#40371b70;filter:blur(3px);transform:translateY(18%) scale(.94,.77)}
+.jr-wave{box-shadow:0 0 0 2px #fff8c4,0 0 0 6px var(--jr-color);opacity:0;z-index:-1}
+@media(max-width:600px){.jr-token{--jr-size:39px}}

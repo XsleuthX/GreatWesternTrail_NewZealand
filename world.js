@@ -24,7 +24,8 @@ for(const sea of [false,true])for(const chain of sea?board.seaPaths:board.paths)
     if(sea)lookup.set(b+'-'+a,points.slice().reverse());
   }
 }
-function travel(path){
+// Both cameras follow the same measured curves, including reverse trips at sea.
+export function travel(path){
   const route=new THREE.CurvePath();
   for(let j=1;j<path.length;j++){
     const a=path[j-1],b=path[j];
@@ -33,6 +34,32 @@ function travel(path){
     for(let i=1;i<points.length;i++)route.add(new THREE.LineCurve(points[i-1],points[i]));
   }
   return route;
+}
+
+// Turn to face the route, cruise at a steady speed and ease into the berth.
+// Time and route position are separate so hoof beats stay tied to distance.
+export function journey(route,sea,now){
+  const length=route.getLength(),run=clamp(495+length*(sea?141:113),745,2620);
+  const launch=210,settle=215;
+  return {route,length,sea,time:now,at(time){
+    const age=max(0,time-now),t=clamp((age-launch)/run,0,1);
+    const ramp=.21,easing=n=>n*n/(2*ramp*(1-ramp));
+    const u=t<ramp?easing(t):t>1-ramp?1-easing(1-t):(t-ramp*.5)/(1-ramp);
+    const d=min(.46/length,.08);
+    const point=route.getPoint(u),ahead=route.getPoint(min(1,u+d)),behind=route.getPoint(max(0,u-d));
+    const wake=smooth(age/(launch+run*.09)),brake=smooth((age-launch-run*.86)/(settle+run*.14));
+    return {point,ahead,behind,u,leave:1-wake,arrive:brake,moving:smooth(t/.12)*smooth((1-t)/.16),
+      end:age>=launch+run+settle};
+  }};
+}
+
+// The HTML labels are already bound to the new state. Reveal the arriving
+// player's badge only once the moving piece has reached that position.
+export function travelling(host,seat){
+  const view=host.closest('.view');
+  if(!view)return;
+  if(seat==null)delete view.dataset.travelling;
+  else view.dataset.travelling=String(seat);
 }
 
 // A move is a visual replay of an accepted route. No rule, card draw, fee,
@@ -59,20 +86,29 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
   scene.add(rings);
   const ringGeom=new THREE.RingGeometry(.48,.534,36);
   const ringMat=new THREE.MeshBasicMaterial({color:0xffdf83,side:THREE.DoubleSide});
+  const beacon=new THREE.Mesh(new THREE.RingGeometry(.90,1,56),
+    new THREE.MeshBasicMaterial({color:0xffdd74,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+  beacon.rotation.x=-PI/2;beacon.visible=false;scene.add(beacon);
   const trail=new THREE.InstancedMesh(new THREE.SphereGeometry(.078,8,6),
     new THREE.MeshBasicMaterial({color:0xfff4b8,depthTest:false,transparent:true,opacity:.94}),320);
   trail.count=0;trail.renderOrder=10;trail.frustumCulled=false;scene.add(trail);
   const dot=new THREE.Matrix4();
-  function preview(path){
+  function routeDots(route,sea,reversed){
     trail.count=0;
-    if(!path?.length||track||!view)return;
-    const route=travel(path),length=route.getLength();
+    const length=route.getLength();
     if(!length)return;
-    for(let d=.12;d<length&&trail.count<320;d+=.27){
-      const p=route.getPoint(d/length),h=view.sea?.15:roadHeight(p.x,p.y)+.11;
+    const spacing=max(.27,length/319);
+    for(let d=.12;d<length&&trail.count<320;d+=spacing){
+      const p=route.getPoint(reversed?1-d/length:d/length),h=sea?.15:roadHeight(p.x,p.y)+.11;
       trail.setMatrixAt(trail.count++,dot.makeTranslation(p.x,h,p.y));
     }
     trail.instanceMatrix.needsUpdate=true;
+  }
+  function preview(path){
+    if(track)return;
+    trail.count=0;
+    if(!path?.length||track||!view)return;
+    routeDots(travel(path),view.sea,false);
   }
   const circle=new THREE.CircleGeometry(1,16),shadeMat=new THREE.MeshBasicMaterial({color:0x382916,transparent:true,opacity:.26,depthWrite:false});
   function shadow(parent,w,d,y=.014){
@@ -81,11 +117,12 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
     parent.add(disc);
   }
   let artists=[],lastPlayers='',lastBuildings='',lastMove=null,view,track=null,disposed=false;
-  let fresh=null,closeUpUntil=0;
+  let fresh=null,closeUpUntil=0,landing=null;
   let W=0,H=0,aspect=1,manual=false,wide=false,userZoom=1,dirty=true;
   const contacts=new Map();
   let lastTime=0,frame,previousFocus='',movingSea=false;
-  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const quiet=window.matchMedia('(prefers-reduced-motion: reduce)');
+  let reduce=quiet.matches;
   const cameraState=new THREE.Vector4(8,34,14,.72),goal=cameraState.clone();
   const nowPos=new Vector3(),projection=new Vector3(),look=new Vector3();
   const controller=new AbortController(),signal=controller.signal;
@@ -237,6 +274,7 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
       const active=i===view.active;
       const X=x+d*.714,Z=z+(active ? .283 : .068);
       a.actor.position.set(X,roadHeight(X,Z)+.104,Z);
+      a.actor.rotation.z=0;
       a.actor.rotation.y=id==='D' ? 2.865 : id==='F' ? .095 : ['C','E'].includes(id) ? 2.605 : .332;
       a.actor.scale.setScalar(active?1.106:.799);a.animate(0,0);
       a.flock.visible=active;
@@ -244,7 +282,25 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
       a.ship.scale.setScalar(port==='dock' ? .657 : active ? 1.049 : .832);
       a.ship.position.set(sx+v*.669,.045,sz);
       a.ship.rotation.y=port==='dock'?PI*.365:PI*.936;
+      a.ship.rotation.z=0;
     });
+  }
+  function signalAt(x,z,atSea,radius,opacity){
+    beacon.visible=opacity>.01;
+    beacon.position.set(x,atSea?.049:roadHeight(x,z)+.11,z);
+    beacon.scale.setScalar(radius);beacon.material.opacity=opacity;
+    beacon.material.color.set(atSea?0xd6ffff:0xffda83);
+  }
+  // Opening placements and returns to the trailhead do not have a legal
+  // travel path. Drop the piece into its slot instead of inventing a route.
+  function place(time){
+    const {piece,base,sea,start}=landing;
+    const t=clamp((time-start)/640,0,1),down=smooth((t-.08)/.54);
+    const rebound=sin(PI*smooth((t-.62)/.38));
+    piece.position.y=base+(1-down)*.87+rebound*.067;
+    piece.rotation.z=(sea?-.097:.112)*(1-down)-.031*rebound;
+    signalAt(piece.position.x,piece.position.z,sea,.45+t*.53,sin(PI*t));
+    if(t>=1)landing=null;
   }
   function mark(){
     rings.clear();
@@ -292,12 +348,16 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
       const x=(projection.x+1)*W/2,y=(1-projection.y)*H/2;
       const target=view.targets?.includes(id);
       const pad=target?0:15;
-      visible[id]={x,y,visible:x>pad&&x<W-pad&&y>(target?0:26)&&y<H&&projection.z>0&&projection.z<1};
+      visible[id]={x,y,visible:(!track||view.sea===track.sea)&&x>pad&&x<W-pad&&y>(target?0:26)&&y<H&&projection.z>0&&projection.z<1};
     }
     onProject(visible);dirty=false;
   }
   function update(next) {
     const initial=!view,previous=view;
+    reduce=next.fast??quiet.matches;
+    const interrupted=!!track&&(reduce||next.move&&next.move!==lastMove);
+    if(interrupted){track=null;travelling(container,null);trail.count=0;rings.visible=true}
+    if(!track){landing=null;beacon.visible=false}
     const getPiece=()=>next.move?.sea?artists[next.move.player]?.ship:artists[next.move?.player]?.actor;
     const pose=()=>{const piece=getPiece();return piece&&{position:piece.position.clone(),size:piece.scale.x,yaw:piece.rotation.y}};
     const from=next.move&&pose();
@@ -307,19 +367,30 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
     fresh=null;structures(previous);party();mark();
     if(!track)stand();
     const key=[view.sea,view.focus,view.active,(view.targets||[]).join()].join('/');
-    if(view.move&&view.move!==lastMove&&view.move.path?.length>1&&artists[view.move.player]){
+    if(!reduce&&view.move&&view.move!==lastMove&&view.move.path?.length>1&&artists[view.move.player]){
       const route=travel(view.move.path);
       if(route.curves.length){
         const time=performance.now();
         lastMove=view.move;
-        const length=route.getLength(),to=pose(),end=route.getPoint(1);
+        const to=pose(),end=route.getPoint(1);
         // Some ports send a ship back to the dock. Finish the outward leg
         // at the harbour rather than dragging it across every island.
         const anchored=hypot(to.position.x-end.x,to.position.z-end.y)<1.8;
-        track={route,time,length,from,to:anchored?to:null,lastDust:0,player:view.move.player,
-          sea:!!view.move.sea,duration:reduce?1:clamp(590+length*123,780,2540)};
+        const sea=!!view.move.sea;
+        routeDots(route,sea,true);
+        track={...journey(route,sea,time),from,to:anchored?to:null,lastDust:0,player:view.move.player,end,dots:trail.count};
         manual=false;wide=false;userZoom=1;movingSea=track.sea;
-        onBusy(true);
+        rings.visible=false;travelling(container,track.player);
+        if(!interrupted)onBusy(true);
+      }
+    }
+    if(interrupted&&!track)onBusy(false);
+    if(!track&&previous&&!reduce){
+      const i=view.active,player=view.players[i],prev=previous.players[i];
+      const sea=view.sea,here=sea?'ship':'pos';
+      if(prev&&prev[here]!==player[here]){
+        const piece=sea?artists[i].ship:artists[i].actor;
+        landing={piece,sea,start:performance.now(),base:piece.position.y};
       }
     }
     if(!view.move)lastMove=null;
@@ -331,7 +402,7 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
       if(!manual)frameView();
     }
     previousFocus=key;
-    if(initial)cameraState.copy(goal);
+    if(initial||reduce)cameraState.copy(goal);
     dirty=true;
     renderCamera();
   }
@@ -364,12 +435,14 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
     }else play(performance.now());
   }
   function progress(time){
-    const {route,player,sea,duration,from,to,length}=track;
-    const f=clamp((time-track.time)/duration,0,1);
-    const u=f*f*(3-2*f),v=route.getPoint(u),next=route.getPoint(min(1,u+.036)),prev=route.getPoint(max(0,u-.025));
+    const {route,player,sea,from,to,length}=track;
+    const {point:v,ahead:next,behind:prev,u,leave,arrive,moving:blend,end}=track.at(time);
     const a=artists[player],piece=sea?a.ship:a.actor;
     let angle=atan2(prev.y-next.y,next.x-prev.x),scale=sea?1.043:1.1;
-    const leave=1-smooth(f/.18),arrive=smooth((f-.8)/.2),distance=u*length,blend=1-leave-arrive;
+    const distance=u*length;
+    const aheadX=next.x-v.x,aheadZ=next.y-v.y;
+    const front=atan2(-aheadZ,aheadX),back=atan2(prev.y-v.y,v.x-prev.x);
+    const lean=clamp(atan2(sin(front-back),cos(front-back)),-.52,.52)*blend;
     for(const [pose,weight] of [[from,leave],[to,arrive]]){
       if(!pose||!weight)continue;
       v.x+=(pose.position.x-v.x)*weight;v.y+=(pose.position.z-v.y)*weight;
@@ -378,7 +451,12 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
     }
     piece.position.set(v.x,sea ? .045 : roadHeight(v.x,v.y)+.106,v.y);
     piece.rotation.y=angle;
+    piece.rotation.z=sea?sin(distance*3.12)*.031*blend:
+      clamp((roadHeight(next.x,next.y)-roadHeight(prev.x,prev.y))*.33,-.085,.085)*blend;
+    piece.rotation.x=(sea?-.26:-.115)*lean;
     piece.scale.setScalar(scale);
+    trail.count=max(0,Math.floor(track.dots*(length-distance-.63)/length));
+    signalAt(track.end.x,track.end.y,sea,.56+.069*sin((time-track.time)*.009)+arrive*.145,.86*(1-arrive));
     if(!reduce&&blend>.16&&distance-track.lastDust>(sea?.129:.177)){
       track.lastDust=distance;
       motion.trail(time,v.x,piece.position.y,v.y,angle,sea);
@@ -389,10 +467,15 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
       for(const [i,b] of artists.entries())b.flock.visible=i===player;
       herd(a,v.x,v.y,angle,distance*.15,{route,distance,length,blend});
     }
-    if(!manual)goal.set(v.x+(next.x-v.x)*1.37,v.y+(next.y-v.y)*1.3-.478,max(6.37,aspect*4.38),sea ? .859 : .561);
-    if(f>=1){
+    if(!manual&&!wide){
+      const lead=1.45*blend;
+      const span=max(6.37,aspect*4.38)+min(3.6,length*.085)*blend;
+      goal.set(v.x+aheadX*lead,v.y+aheadZ*lead-(sea?.15:.44),span,sea ? .859 : .575);
+    }
+    if(end){
       const {arrived}=track;
       track=null;movingSea=view.sea;
+      rings.visible=true;travelling(container,null);beacon.visible=false;piece.rotation.x=0;
       stand();if(!manual)frameView();
       arrived?.(time);
       onBusy(false);dirty=true;
@@ -412,9 +495,10 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
     motion.tick(time);
     if(!reduce)for(const [i,a] of artists.entries()){
       if(!track||track.player!==i)a.animate(time*.001,0);
-      a.ship.rotation.x=sin(time*.0018+i)*.058;
+      if(!track?.sea||track.player!==i)a.ship.rotation.x=sin(time*.0018+i)*.058;
       a.ship.position.y=.055+.024*sin(i+time*.0022);
     }
+    if(landing)place(time);
     if(!cameraState.equals(goal)){
       const d=nowPos.set(cameraState.x-goal.x,cameraState.y-goal.y,cameraState.z-goal.z).lengthSq();
       if(reduce||d<.000001)cameraState.copy(goal);
@@ -487,6 +571,7 @@ export function createWorld(container,{onProject=()=>{},onBusy=()=>{}}={}) {
   }
   function dispose(){
     disposed=true;controller.abort();cancelAnimationFrame(frame);sizeObserver.disconnect();
+    travelling(container,null);
     motion.dispose();
     scene.traverse(o=>{
       if(o.isInstancedMesh)o.dispose();

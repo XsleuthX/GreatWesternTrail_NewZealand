@@ -89,7 +89,7 @@ test('A private online table survives restart and plays through final scoring',{
   const readBoth=()=>Promise.all(clients.map(client=>client.read()));
   let messages=await readBoth();
   assert.deepEqual(messages,next);
-  let rides=0;
+  let rides=0,tiles=0;
   for(let n=0;n<400&&messages[0].state.phase!=='end';n++){
     const actor=messages[0].state.actor;
     const {options,revision}=messages[actor];
@@ -102,12 +102,19 @@ test('A private online table survives restart and plays through final scoring',{
     messages=await readBoth();
     assert.equal(messages[0].revision,revision+1);
     assert.equal(messages[1].revision,revision+1);
+    if(action.id.startsWith('foresightB:')){
+      tiles++;
+      for(const packet of messages)assert.equal(packet.foresightB,Number(action.id.at(-1)));
+    }else{
+      for(const packet of messages)assert.ok(!('foresightB' in packet));
+    }
     if(action.path){
       rides++;
       assert.deepEqual(messages[1-actor].move,{player:actor,path:action.path,sea:!!action.sea});
     }
   }
   assert.ok(rides>10);
+  assert.ok(tiles>0);
   assert.equal(messages[0].state.phase,'end');
   assert.deepEqual(messages[0].scores,messages[1].scores);
   assert.ok(messages[0].scores.every(result=>Number.isFinite(result.total)));

@@ -79,16 +79,16 @@ export function createRoomServer({storage=process.env.ROOMS_DIR||defaultStorage,
   function send(ws,message){
     if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(message));
   }
-  function snapshot(ws,room,move=null){
+  function snapshot(ws,room,move=null,foresightB){
     const {seat,token}=sessions.get(ws);
     const {code,revision,count,names,state}=room;
-    send(ws,{type:'state',room:code,token,seat,revision,count,names,move,by:room.by??null,
+    send(ws,{type:'state',room:code,token,seat,revision,count,names,move,foresightB,by:room.by??null,
       state:visibleState(state,seat),options:state?choices(state,seat):[],
       scores:state?.phase==='end'?state.players.map((_,i)=>score(state,i)):null});
   }
-  function broadcast(room,move){
+  function broadcast(room,move,foresightB){
     for(const [ws,session] of sessions){
-      if(session.code===room.code)snapshot(ws,room,move);
+      if(session.code===room.code)snapshot(ws,room,move,foresightB);
     }
   }
   function error(ws,message,fatal=false){
@@ -116,7 +116,10 @@ export function createRoomServer({storage=process.env.ROOMS_DIR||defaultStorage,
       room.by=session.seat;
       room.revision++;
       save(room);
-      return broadcast(room,option.path?{player:current.active,path:option.path,sea:!!option.sea}:null);
+      // A public bonus tile can be replaced immediately by an identical face.
+      // Send just its public slot, never a full choice ID or private card data.
+      const foresightB=/^foresightB:[01]$/.test(option.id)?Number(option.id.at(-1)):undefined;
+      return broadcast(room,option.path?{player:current.active,path:option.path,sea:!!option.sea}:null,foresightB);
     }
     if(session)return error(ws,'Already seated.');
     if(!['create','join','resume'].includes(data?.type))return error(ws,'Unknown message.');

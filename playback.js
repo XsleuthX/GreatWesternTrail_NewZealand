@@ -6,6 +6,7 @@ import {changesHTML,emblem} from './motion.js';
 import {lens,boardTitle,placeName} from './teaching-table.js';
 import {transfers} from './transfers.js';
 import {describeMove} from './moments.js';
+import {tokenButton,transferKey} from './piece-help.js';
 
 const bound=(x,lo=0,hi=1)=>Math.max(lo,Math.min(x,hi));
 const smooth=x=>x*x*(3-2*x);
@@ -20,10 +21,11 @@ const setup={
   foresightA:'The new tile changes the board for both players.',foresightB:'Fill the next market space. The last row sets the end of the game.',
   place:'The building becomes a stop on the trail.',upgrade:'Spend a sailing step here to open this harbour.'
 };
-export function teachingMove(before,o,after,result){
- const moves=transfers(before,o,after);
+export function teachingMove(before,o,after,result,viewer=0,live=false){
+ const moves=transfers(before,o,after,viewer);
  if(!moves.length)return null;
- return {before,after,seat:before.actor??before.active,option:o,moves,result};
+ const seat=o.player??before.actor??before.active;
+ return {before,after,seat,viewer,live,option:o,moves,result};
 }
 export function recoverMove(data,after){
  if(!data?.before||!data?.option)return null;
@@ -98,20 +100,21 @@ function bar(data,index,fast){
    <div class="tt-subject"><h2>${esc(preview?data.result.title:move.label)}</h2>
    ${!preview&&data.moves.length>1?`<div class="tt-chapter">${data.moves.map((m,i)=>`<button data-do="filmPart:${i}" title="${esc(m.label)}" aria-label="${esc(m.label)}" aria-pressed="${i===index}">${i+1}</button>`).join('')}</div>`:''}</div>`;
 }
-function section(e,side){
- return `<section class="tt-box tt-${side}"><div class="tt-board-name">${esc(boardTitle(e))}</div><div class="tt-window" aria-hidden="true"></div><div class="tt-label">${esc(placeName(e))}</div></section>`;
+function section(e,side,m){
+ return `<section class="tt-box tt-${side}"><div class="tt-board-name">${esc(boardTitle(e))}</div><div class="tt-window" aria-hidden="true"></div><div class="tt-label">${esc(placeName(e))}</div>${tokenButton(transferKey(e,m),'tt-help')}</section>`;
 }
-function loadPart(f,index){
+function loadPart(f,index,resizeOnly=false){
  const {data,fast}=f,m=data.moves[index],host=instance();
  if(!host)return;
- f.index=index;f.elapsed=0;f.finished=false;
+ f.index=index;f.elapsed=0;f.finished=false;f.phase=null;
  const single=m.piece==='target';
  host.hidden=false;host.dataset.owner=data.seat;host.dataset.mode=data.preview?'preview':fast?'still':'playing';
- host.dataset.move=data.option.id;host.dataset.part=index;delete host.dataset.phase;
+ host.dataset.move=data.seat===(data.viewer??0)?data.option.id||'public':data.option.id?.split(':')[0]||'public';
+ host.dataset.part=index;delete host.dataset.phase;
  const changes=data.result.changes;
  host.innerHTML=`${bar(data,index,fast)}
-   <div class="tt-frames${single?' tt-single':''}">${section(m.from,'source')}
-   ${single?'':'<div class="tt-between">'+icon('next')+'</div>'+section(m.to,'target')}</div>
+   <div class="tt-frames${single?' tt-single':''}">${section(m.from,'source',m)}
+   ${single?'':'<div class="tt-between">'+icon('next')+'</div>'+section(m.to,'target',m)}</div>
    <div class="tt-summary" role="status">
     <p>${esc(data.preview?data.hint:m.caption)}</p>
     ${changes?.length?'<div class="actionSlip tt-receipt">'+changesHTML(changes)+'</div>':''}
@@ -119,13 +122,19 @@ function loadPart(f,index){
    <div class="tt-progress"><i></i></div>`;
  const source=host.querySelector('.tt-source .tt-window');
  const target=host.querySelector('.tt-target .tt-window');
- const a=lens(source,m.from,data.before,data.after,data.seat,true,data.preview,m);
- const b=single?null:lens(target,m.to,data.before,data.after,data.seat,false,data.preview,m);
+ const a=lens(source,m.from,data.before,data.after,data.seat,true,data.preview,m,data.viewer);
+ const b=single?null:lens(target,m.to,data.before,data.after,data.seat,false,data.preview,m,data.viewer);
  f.a=a;f.b=b;
  const stage=host.querySelector('.tt-frames');
  const size=stage.getBoundingClientRect();
  const at=(box,c)=>{const r=box.getBoundingClientRect();return {x:r.left+c.x-size.left,y:r.top+c.y-size.top}};
  const start=at(source,a),end=single?start:at(target,b);
+ if(!fast&&!resizeOnly){
+   host.querySelectorAll('.tt-box').forEach((box,i)=>{
+     box.animate([{transform:'translate('+((i?1:-1)*16)+'px,11px) scale(.96)',opacity:.25},
+       {transform:'none',opacity:1}],{duration:240,delay:i*45,fill:'backwards',easing:'cubic-bezier(.22,.83,.26,1)'});
+   });
+ }
  if(single){f.finished=true;return}
  const bead=host.querySelector('.tt-between');
  const atPreview=data.preview;
@@ -149,6 +158,8 @@ function loadPart(f,index){
  for(let i=0;i<n;i++){
    stage.insertAdjacentHTML('beforeend',token(m,i,actor.color,data.before));
    const piece=stage.lastElementChild;
+   const topic=m.piece==='worker'?m.art:m.piece==='tile'?transferKey(m.from,m):m.piece==='card'?transferKey(m.from,m):m.piece;
+   piece.dataset.do='learn:'+topic;
    const isCard=m.piece==='card';
    piece.style.setProperty('--tile',faceSize+'px');
    const src=a.cardPoint?.(i);
@@ -191,7 +202,7 @@ function cycle(now){
  frame=requestAnimationFrame(cycle);
  const delta=bound(now-f.lastTime,0,120);f.lastTime=now;
  if(f.paused||f.interrupted||document.hidden)return;
- f.elapsed+=delta;paint(f);
+ f.elapsed+=delta*(f.data.live?1.32:1);paint(f);
  if(f.elapsed<f.length)return;
  if(f.index+1<f.data.moves.length){
    loadPart(f,f.index+1);return;
@@ -212,7 +223,7 @@ export function playBoard(data,{fast=false,onEnd=null,part=0,stopped=false}={}){
    if(f!==film||w===host.clientWidth&&h===host.clientHeight)return;
    w=host.clientWidth;h=host.clientHeight;
    const elapsed=f.elapsed,done=f.finished;
-   loadPart(f,f.index);
+   loadPart(f,f.index,true);
    if(f.geometry){f.elapsed=elapsed;paint(f)}
    f.finished=done;
    if(done&&!data.preview){host.dataset.mode='settled';host.querySelector('[data-do=filmPause]')?.remove()}

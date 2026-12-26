@@ -1,4 +1,4 @@
-import {cards} from './engine.js';
+import {cards,routes} from './engine.js';
 import {posts,harbours} from './ports.js';
 
 // Describe the pieces that actually changed places. These coordinates refer to
@@ -42,12 +42,57 @@ function leaving(p,q,count,played){
   return out;
 }
 
-export function transfers(before,option,after){
+// A room sends other seats only the changed public table and any route taken.
+// Reconstruct the public action, never an opponent's card choice or hand index.
+function observed(before,after,p,q,e,o){
+  const next=after.pending[0]?.type;
+  if(q.exchange<p.exchange)return {id:q.exchange===p.exchange-2?'token:remove':'token'};
+  if(after.active!==before.active||after.phase==='end')return {id:'endTurn'};
+  if(o.path?.length&&!o.sea&&q.pos!==p.pos){
+    const route=routes(before,o.path.length-1,p.id).find(r=>r.path.join('-')===o.path.join('-'));
+    return {id:'move',fees:route?.fees};
+  }
+  if(q.bonuses.length>p.bonuses.length){
+    for(const [i,row] of before.bonusMarket.entries()){
+      const j=row.findIndex((v,k)=>v&&!after.bonusMarket[i][k]);
+      if(j>=0)return {id:'invest:'+i+':'+j};
+    }
+  }
+  const site=Object.keys(after.buildings).find(k=>before.buildings[k]?.tile!==after.buildings[k].tile);
+  if(site)return {id:'place:'+site};
+  if(e.type==='foresightA'&&next==='foresightB'){
+    const i=before.foresightA.findIndex((v,k)=>v&&!after.foresightA[k]);
+    if(i>=0)return {id:'foresightA:'+i};
+  }
+  if(e.type==='foresightB'&&q.trips>p.trips){
+    // The display refills in the same step. Identical replacement tiles can
+    // conceal a change, so also check the face added to the bonus row.
+    const row=before.marker;
+    const added=after.bonusMarket[row]?.find((v,i)=>v&&!before.bonusMarket[row][i]);
+    const same=(a,b)=>a&&a.type===b?.type&&a.vp===b.vp;
+    let i=before.foresightB.findIndex((v,k)=>v&&!same(v,after.foresightB[k]));
+    if(i<0&&added)i=before.foresightB.findIndex(v=>same(v,added));
+    if(i>=0)return {id:'foresightB:'+i};
+  }
+  if(e.type==='objective'&&next!=='objective'&&q.deck.length+q.discard.length>p.deck.length+p.discard.length){
+    const publicCard=before.objectiveDisplay.find(k=>!after.objectiveDisplay.includes(k));
+    return {id:'objective:'+(publicCard||'draw')};
+  }
+  if(e.type==='playCard'&&next!=='playCard')return {id:'card'};
+  if(e.type==='income'&&next==='deliver')return {id:'reveal:breed'};
+  if(e.type==='wool'&&q.money>p.money)return {id:'reveal:wool'};
+  if(e.type==='trade'&&q.hand.length<p.hand.length)return {id:'trade'};
+  return {};
+}
+
+export function transfers(before,option,after,viewer=0){
   const o=typeof option==='string'?{id:option}:option||{};
-  const [kind,key,col]=(o.id||'').split(':');
-  const seat=o.player??before.actor??before.active;
+  const exchange=!o.id&&before.players.find(p=>p.exchange>after.players[p.id].exchange);
+  const seat=o.player??exchange?.id??before.actor??before.active;
   const p=before.players[seat],q=after.players[seat],e=before.pending[0]||{};
-  const publicOnly=seat!==0;
+  const action=o.id?o:observed(before,after,p,q,e,o);
+  const [kind,key,col]=(action.id||'').split(':');
+  const publicOnly=seat!==viewer;
   const moves=[];
   function move(from,to,piece,label,caption,art='',count=1,faces=null){
     const item={from,to,piece,art,label,count,caption};
@@ -114,7 +159,7 @@ export function transfers(before,option,after){
     const plot=Object.keys(after.hazards).find(k=>!before.hazards[k]);
     const destination=row!=null?job(id,row):plot?spot('trail',plot):bank('supply');
     const label=id==='rock'?'Rockfall':title(id);
-    move(spot('foresight',o.id),destination,before.jobs[id]?'worker':'tile',label,
+    move(spot('foresight',action.id),destination,before.jobs[id]?'worker':'tile',label,
       row!=null?'This worker can now be hired from row '+(row+1)+'.':
       plot?'Passing this new stop costs a step and up to £'+t.fee+'.':'No slot remains, so the tile returns to the box.',id);
   }
@@ -125,12 +170,12 @@ export function transfers(before,option,after){
       after.finalBy!==null?'The last row is full. Claim the 5 VP market token.':
       after.flipped!==before.flipped?'Row four is full. B, C, G and H now use their second face.':
       after.marker>row?'This row is full. Anyone may now invest in these tiles.':'The reward waits here until someone buys the tile.';
-    move(spot('foresight',o.id),j<0?bank('supply'):tile(row,j),'tile','Bonus tile',caption,bonusArt[t.type]);
+    move(spot('foresight',action.id),j<0?bank('supply'):tile(row,j),'tile','Bonus tile',caption,bonusArt[t.type]);
   }
 
   // Public market and supply changes identify acquisitions even when the
   // recipient's cards are face down. A secret objective never exposes its ID.
-  const top=p.topDeck||kind==='buy'&&e.type==='specialSheep'&&e.cost>0;
+  const top=p.topDeck||e.type==='specialSheep'&&q.deck.length>p.deck.length;
   function acquire(source,id,n=1){
     const face=cards[id];
     move(source,hand(top?'draw':'discard'),'card',face?.name||'Mystery objective',
@@ -167,13 +212,16 @@ export function transfers(before,option,after){
   const lost=Math.max(0,p.hand.length-q.hand.length);
   const discarded=played?1:committed||retired?0:lost;
   if(retired&&lost){
-    const id=publicOnly?'':kind==='token'?'Shropshire':o.id.split(':').at(-1);
+    const id=publicOnly?'':kind==='token'?'Shropshire':o.id?.split(':').at(-1)||'';
     const i=id?p.hand.indexOf(id):-1;
     move(hand(i>=0?'hand:'+i:'hand'),hand('removed'),'card','Retired sheep',
       'This card leaves the game permanently. It will never be drawn again.',id);
   }
   if(discarded){
-    const faces=publicOnly?[]:leaving(p,q,discarded,played?e.card:null);
+    // The player's own prompt still names their chosen action card in a
+    // room, even when a reshuffle hid it in the draw stack immediately.
+    const playedId=played&&!publicOnly?(e.card||p.hand.find(k=>cards[k]?.name===before.prompt)):null;
+    const faces=publicOnly?[]:leaving(p,q,discarded,playedId);
     const source=faces.length?'hand:'+faces[0].index:'hand';
     const sale=kind==='reveal',label=sale?(key==='wool'?'Wool sale':'Flock sale'):played?'Action card':
       kind==='trade'&&discarded===2?'Matching pair':amount(discarded,'card');
@@ -216,8 +264,8 @@ export function transfers(before,option,after){
       gain?'Spend a token to refresh up to two cards.':'Return the spent tokens to the supply.','',Math.abs(q.exchange-p.exchange));
   }
   if(money){
-    if(kind==='move'&&o.fees?.length){
-      for(const f of o.fees.filter(f=>f.paid)){
+    if(kind==='move'&&action.fees?.length){
+      for(const f of action.fees.filter(f=>f.paid)){
         move(station('money'),f.owner<0?bank('coins'):spot('trail',f.site),'coin','Trail fee',
           f.owner<0?'Pay £'+f.paid+' to the bank for this hazard.':'Pay £'+f.paid+' to the owner of this building.','',f.paid);
       }

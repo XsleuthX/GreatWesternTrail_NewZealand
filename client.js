@@ -18,6 +18,9 @@ import {observePanel,turnNotes,recordStep,practicePanel} from './observe.js';
 import {stage,celebrate,cancelEffects,scoreCeremony,scoreHeading} from './motion.js';
 import {boardPaused,boardPlaying,onScreenMove,stopBoard,toggleFilm,selectFilmPart,playBoard,previewBoard,teachingMove,recoverMove} from './playback.js';
 import {strategyView,strategyNote,strategyPick,rowanInsight,strategyFinish} from './strategy.js';
+import {tokenGuide,tokenHint} from './token-guide.js';
+import {helpLink,enhanceComponents,decorateInspection} from './piece-help.js';
+import {clearTable,showTable} from './board-choice.js';
 const $=id=>document.getElementById(id);
 const app=$('app'),modal=$('dialog'),notice=$('notice');
 const read=(key,fallback=null)=>{try{return JSON.parse(localStorage.getItem('trail.nz.1.'+key))??fallback}catch{return fallback}};
@@ -27,6 +30,8 @@ let s,mode,opts=[],world,manualSea=null,markers={},lastPoints={},net=null,remote
 let busy=false,aiTimer,noticeTimer,confirmId=null,history=[],boardMode=read('board',false);
 let lesson=null,tip=null,playThrough=false,botResult=null,submitted=null;
 let lastFilm=null,boardTimer,arrive=null,reviewing=false,autoBoards=read('autoBoards',true);
+let liveBoards=read('liveBoards',true),clips=[],guideStack=[],restoreFocus=null;
+const followBoards=()=>lesson?autoBoards:liveBoards;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let fast=read('fast',false)||reduced.matches;
 reduced.addEventListener('change',e=>{if(e.matches){fast=true;cancelEffects();closeFilm()}});
@@ -39,17 +44,24 @@ const watching=()=>!!lesson&&(lesson.watching||isBot());
 const shown=()=>watching()?1:s.active;
 const pending=()=>s.pending?.[0]?.type;
 const seeSea=()=>manualSea??(watching()?!!lesson.rowan?.events.at(-1)?.sea:opts.some(o=>o.sea)||['sail','upgradePort','master','remote'].includes(pending()));
-const point=(label,k,n)=>`<button class="resource${lessonFocus(tip)===k?' teaching':''}" data-do="${k==='map'?'station:flock':'handbook:symbols'}" data-stat="${k}" title="${esc(label)} · ${k==='map'?'Open track':'Read symbol'}">${icon(k)}<b>${esc(n)}</b><small>${label}</small></button>`;
+const point=(label,k,n)=>{
+ const token=({goldcoin:'money',certificate:'cert',path:'rider',map:'path'})[k]||k;
+ return `<button class="resource${lessonFocus(tip)===k?' teaching':''}" data-do="learn:${token}" data-stat="${k}" aria-label="${esc(label)} · ${n} · Learn more" title="${esc(tokenHint(token))}">${icon(k)}<b>${esc(n)}</b><small>${label}</small></button>`;
+};
 const tools=(key,label,i)=>cmd(key,'',i,'iconbtn',label);
 function tell(text){notice.textContent=text;notice.classList.add('show');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.classList.remove('show'),3500)}
 function hide(){
+  guideStack=[];
   boardPaused(false);
   world?.preview?.();
   modal.innerHTML='';modal.className='';confirmId=null;
   app.inert=false;
+  if(restoreFocus?.isConnected)restoreFocus.focus({preventScroll:true});
+  restoreFocus=null;
   if(s&&world)queueBot();
 }
 function open(title,content,locked=false,wide=false){
+  if(!modal.className)restoreFocus=document.activeElement;
   boardPaused(true);
   clearTimeout(aiTimer);
   app.inert=true;
@@ -58,11 +70,43 @@ function open(title,content,locked=false,wide=false){
   <header><h2>${esc(title)}</h2>${locked?'':tools('close','Close','close')}</header>
   <div class="paperbody">${content}</div></section>`;
   modal.querySelector('input,button')?.focus({preventScroll:true});
+  if(s&&!fast&&!locked)modal.firstElementChild.animate([{opacity:.45,transform:'translateY(15px) scale(.98)'},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.22,.76,.3,1)'});
+}
+// Keep the actual inspector and its listeners when following a token link.
+function drill(title,html,cls){
+ const prior=modal.firstElementChild;
+ if(prior&&!modal.classList.contains('lock')){
+   const scrolls=[...prior.querySelectorAll('*')].filter(n=>n.scrollTop||n.scrollLeft).map(n=>[n,n.scrollTop,n.scrollLeft]);
+   guideStack.push({prior,scrolls,focus:document.activeElement});
+   if(guideStack.length>8)guideStack.shift();
+ }
+ open(title,html,false,true);
+ const sheet=modal.firstElementChild;
+ sheet.classList.add(cls);sheet.classList.toggle('quiet',fast);
+ if(guideStack.length)sheet.querySelector('header').insertAdjacentHTML('afterbegin',tools('guideBack','Back to previous view','back'));
+}
+function dismiss(){
+ const last=guideStack.pop();
+ if(!last)return hide();
+ modal.replaceChildren(last.prior);
+ for(const [n,y,x] of last.scrolls)n.scrollTo(x,y);
+ if(last.focus?.isConnected)last.focus.focus({preventScroll:true});
+}
+function leaveGuide(){
+ if(guideStack.length){
+   // The close control leaves the reference, while the arrow retraces each step.
+   guideStack=guideStack.slice(0,1).filter(({prior})=>!prior.matches('.token-sheet,.vp-reference,.strategy-sheet:has(.vp-reference)'));
+ }
+ dismiss();
+}
+function explain(key){
+ const path=key==='path'?cmd('station:flock','View Pathfinder track','map','outline tg-track'):'';
+ drill('Token guide',tokenGuide(key,s,seat(),photo,icon)+path,'token-sheet');
 }
 const crest=`<svg class="crest" viewBox="0 0 126 54" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
   <circle cx="84" cy="17" r="12" fill="currentColor" stroke="none"/><path d="M3 42h120M17 48h85M7 38 39 7l21 21 8-9 22 19m-39-1 8-9m28 7 9-9 20 12M25 22l11-4 7 5 4-7M21 37h45m9 11 11-1"/></svg>`;
 function home(){
-  clearTimeout(boardTimer);stopBoard();lastFilm=arrive=null;
+  clearTimeout(boardTimer);clearTable();stopBoard();lastFilm=arrive=null;clips=[];reviewing=false;
   cancelEffects();playThrough=false;botResult=submitted=null;
   clearTimeout(aiTimer);net?.close();net=remote=null;
   world?.dispose();world=null;busy=false;manualSea=null;
@@ -126,11 +170,13 @@ function join(url,request){
   mode='online';
   net=connectRoom(url,request,data=>{
     const initial=!s,changed=!remote||remote.revision!==data.revision;
+    const nextStep=remote&&data.revision===remote.revision+1;
     remote=data;write('seat',{url,room:data.room,token:data.token});
     if(!data.state){
       open('Waiting for players',`<p>Share this room code with your friends.</p><div class="roomcode">${esc(data.room)}</div><p>${data.names.map(esc).join(' · ')} &nbsp; (${data.names.length}/${data.count})</p>${cmd('home','Leave lobby','back','outline')}`,true);
       return;
     }
+    if(!initial&&!changed)return;
     if(initial||changed){hide();manualSea=null}
     const old=s;
     const before=!initial&&changed?stage(seat()):null;
@@ -138,10 +184,14 @@ function join(url,request){
     if(changed)submitted=null;
     s=data.state;
     if(!world)mount();
-    render(!initial&&changed&&!busy?data.move:null);
-    if(before){
-      const option={...data.move,...action,player:data.by??data.move?.player??old.actor};
-      present(before,option,old,describeMove(old,option,s));
+    if(before&&nextStep){
+      const option={...data.move,...(Number.isInteger(data.foresightB)?{id:'foresightB:'+data.foresightB}:{}),...action,player:data.by??data.move?.player??old.actor};
+      const result=describeMove(old,option,s);
+      recordFilm(old,option,result);
+      render(!busy?data.move:null,!!lastFilm&&liveBoards);
+      present(before,option,old,result);
+    }else{
+      lastFilm=null;clips=[];render();
     }
   },(message,fatal)=>{submitted=null;if(fatal)home();tell(message)});
 }
@@ -162,7 +212,8 @@ function mount(){
     <section class="view">
       <div id="scene"></div><div id="pins"></div>
       <div id="crumb"></div><div id="cam"></div><div id="message"></div><div id="activity" role="status" aria-live="polite" aria-atomic="true"></div>
-      ${lesson?'<div id="demonstration" role="region" aria-label="Piece movements" hidden></div><div id="returnDemo"></div>':''}
+      <div id="choice-table" role="region" aria-label="Choose on the board" hidden></div>
+      <div id="demonstration" role="region" aria-label="Piece movements" hidden></div><div id="returnDemo"></div>
     </section>
     <aside id="panel"></aside><section id="tray"></section>
   </main>`;
@@ -203,7 +254,7 @@ function mapView(move){
     n.dataset.do='site:'+id;
     n.title=label+(target?' · Select':' · Inspect');
     n.setAttribute('aria-label',n.title);
-    n.innerHTML=esc(text)+(steps.length?' <small>'+Math.min(...steps)+'</small>':'')+isPlayer.map(x=>`<i style="background:${x.color}"></i>`).join('');
+    n.innerHTML=esc(text)+(steps.length?' <small>'+Math.min(...steps)+'</small>':'')+isPlayer.map(x=>`<i data-player="${x.id}" data-do="learn:${sea?'ship':'rider'}" title="${esc(x.name)} · ${sea?'Sailing':'Movement'}" style="background:${x.color}"></i>`).join('');
     if(sea&&harbour){
       for(const p of s.players)if(p.harbourIds.includes(harbour.id))n.innerHTML+='<i class="portFlag" style="background:'+p.color+'"></i>';
     }
@@ -213,7 +264,7 @@ function mapView(move){
   }
   $('crumb').innerHTML=(sea?icon('boat')+' Sea routes':icon('map')+' '+esc(titleOf(s,p.pos)))+(boardMode?' · 2D':'');
   $('cam').innerHTML=tools('plus','Zoom in','plus')+tools('minus','Zoom out','minus')+tools('follow','Follow player','follow')+tools('overview','Overview','map')+tools('sea',sea?'Return to trail':'Inspect sea routes',sea?'home':'boat');
-  world.update({players:s.players,active:shown(),focus,sea,move:fast?null:move,buildings:s.buildings,hazards:s.hazards,targets});
+  world.update({players:s.players,active:shown(),focus,sea,fast,move:fast?null:move,buildings:s.buildings,hazards:s.hazards,targets});
   if(tip?.option.path&&!busy&&!!tip.option.sea===sea)world.preview?.(tip.option.path);
   position();
 }
@@ -278,7 +329,7 @@ function showStrategy(){
 function render(move=null,showing=false){
  if(!world||!s)return;
  reviewing=false;
- clearTimeout(boardTimer);stopBoard();arrive=null;
+ clearTimeout(boardTimer);clearTable();stopBoard();arrive=null;
  opts=net?remote.options:choices(s);
  const watch=watching();
  tip=watch?null:coach(s,lesson,opts);
@@ -294,7 +345,7 @@ function render(move=null,showing=false){
  const subhead=localStop&&local.owner<0?'Choose local actions or one auxiliary action.':title.split(' · ').slice(1).join(' · ')||'Choose an available action.';
  $('header').innerHTML=`<div class="identity">${cmd('menu','','menu','iconbtn','Game menu')}<i class="pawn" style="--colour:${p.color}"></i><div><b>${esc(p.name)}</b><small>${watch?'Turn '+(lesson.rowan?.turn??s.turn):end?'Game over':'Turn '+s.turn} ${net?'· '+esc(remote.room):''}</small></div></div>
    <div class="resources" data-owner="${stats.id}">${point('Pounds','goldcoin','£'+stats.money)}${point('Gold','gold',stats.gold)}${point('Certificates','certificate',stats.cert)}${point('Exchange','exchange',stats.exchange)}${point('Steps','path',stats.steps)}${point('Pathfinder','map',stats.pathfinder)}</div>
-   <div class="utility">${tools('log','Turn history','log')}${tools('help','Player handbook','book')}${tools('menu','Game menu','menu')}</div>`;
+   <div class="utility">${tools('log','Turn history','log')}${tools('learn:all','Token guide','eye')}${tools('help','Player handbook','book')}${tools('menu','Game menu','menu')}</div>`;
  const safe=myTurn()&&!isBot();
  const prompt=`<header class="prompt"><div class="kicker">${esc(phase)}${s.finalBy!=null&&!end?' · Last turn':''}</div>
    <h2>${esc(end?'The final tally':safe?heading:p.name+'’s turn')}</h2>
@@ -306,7 +357,7 @@ function render(move=null,showing=false){
    <div class="options ${tip?'lessonOptions':''}">
     ${end?cmd('score','View final scores','certificate','solid'):isBot()?practicePanel(botResult):tip?guidedOptions():componentLink()+optionList()}
    </div>
-   <footer class="panelFoot"><span>Bonus market &nbsp; ${s.marker===7?'Closed':(s.marker+1)+' / 7'}</span><div class="track">${s.bonusMarket.map((row,i)=>'<i class="'+(i<s.marker?'past':i===s.marker?'current':'')+'"></i>').join('')}</div>
+   <footer class="panelFoot"><button class="marketClock" data-do="learn:bonus" title="Learn how the bonus market ends the game">Bonus market &nbsp; ${s.marker===7?'Closed':(s.marker+1)+' / 7'}</button><div class="track">${s.bonusMarket.map((row,i)=>'<i class="'+(i<s.marker?'past':i===s.marker?'current':'')+'"></i>').join('')}</div>
    ${lesson?tools('notes','Tutorial notebook','book'):''}
    ${!net&&!end&&!isBot()?(!tip?tools('hint','Suggest a choice','help'):'')+tools('undo','Undo last decision','undo'):''}</footer>`;
  $('tray').innerHTML=`<div class="handinfo"><b>${esc(myTurn()||lesson||mode==='practice'?'Your flock':mine.name+'’s flock')}</b><small>${mine.deck.length} draw · ${mine.discard.length} out</small>
@@ -317,18 +368,35 @@ function render(move=null,showing=false){
  document.querySelectorAll('#tray .card').forEach((el,i)=>el.classList.toggle('teaching',focus.includes(mine.hand[i])));
  $('message').textContent=watch?'':(tip&&lesson.last)||s.log.at(-1)||'';
  mapView(move);
- if(lesson){
-   $('returnDemo').innerHTML=lastFilm&&!lesson.paused?cmd('filmReplay','Replay move','undo','tt-reopen'):'';
-   if(!showing&&!watch&&!end&&autoBoards&&tip){
-     if(busy)arrive=()=>previewBoard(s,tip,fast);
-     else previewBoard(s,tip,fast);
-   }
+ $('returnDemo').innerHTML=(lastFilm||clips.length)&&!lesson?.paused&&!end?cmd('filmReplay',lesson?'Replay move':'Replay pieces','undo','tt-reopen'):'';
+ if(!showing&&!watch&&!end&&followBoards()){
+   if(busy)arrive=showChoiceTable;
+   else showChoiceTable();
  }
  if(watch){queueBot();return}
  if(end){showScore();return}
  const check=lesson&&nextReview(s,lesson);
  if(check&&!modal.className)return review(check);
  queueBot();
+}
+function showChoiceTable(){
+ if(!s||!world||s.phase==='end'||isBot()||!myTurn()||!followBoards()||watching())return;
+ if(lesson){if(tip)previewBoard(s,tip,fast);return}
+ showTable(s,seat(),opts,(type,tab,attr,value)=>{
+   components(type,tab);
+   const item=modal.querySelector('['+attr+'="'+CSS.escape(value)+'"]');
+   if(!item)return;
+   if(attr==='data-spot'){item.open=true;item.querySelector('summary')?.focus({preventScroll:true})}
+   else {item.focus({preventScroll:true});item.click()}
+   item.scrollIntoView({block:'nearest',inline:'nearest'});
+ },fast);
+}
+function recordFilm(old,o,result,passing=false){
+ if(passing)clips=[];
+ lastFilm=lesson?.paused?null:teachingMove(old,o,s,result,passing?-1:seat(),!lesson);
+ if(!lesson&&lastFilm){
+   clips.unshift(lastFilm);clips.length=Math.min(12,clips.length);
+ }
 }
 function handoff(){
  open('Pass to '+player().name,`<p>Hand over the screen before showing the next flock.</p>${cmd('close','Show my hand','eye','solid')}`,true);
@@ -350,42 +418,44 @@ function run(o,automatic=false){
    if(automatic)lesson=recordStep(lesson,old,o,s,result,!isBot());
    else if(isBot())lesson={...lesson,watching:true,rowan:{turn:s.turn,events:[]}};
  }
- lastFilm=lesson&&!lesson.paused?teachingMove(old,o,s,result):null;
- if(automatic&&lastFilm)lesson.rowan.events.at(-1).replay={before:old,option:o};
+ const passing=mode==='hotseat'&&actor()!==(old.actor??old.active)&&s.phase!=='end';
+ recordFilm(old,o,result,passing);
+ if(automatic&&lesson&&lastFilm)lesson.rowan.events.at(-1).replay={before:old,option:o};
  persist();
- render(o.path?.length>1?{player:old.active,path:o.path,sea:!!o.sea}:null,!!lastFilm&&autoBoards);
- if(mode==='hotseat'&&actor()!==(old.actor??old.active)&&s.phase!=='end'){cancelEffects();handoff();return}
+ render(o.path?.length>1?{player:old.active,path:o.path,sea:!!o.sea}:null,!!lastFilm&&followBoards());
+ if(passing){cancelEffects();handoff();return}
  present(before,o,old,result);
 }
 function present(before,o,old,result){
  if(s.phase==='end'&&!watching())return;
  if(!fast)world.celebrate?.(o,old,s);
- if(lastFilm&&autoBoards){
+ if(lastFilm&&followBoards()){
     if(busy)arrive=()=>replayMove();else replayMove();
     return;
  }
  celebrate(before,old,s,o,result,{fast,watch:watching()&&old.actor===1});
 }
 function closeFilm(){
- clearTimeout(boardTimer);stopBoard();arrive=null;
+ clearTimeout(boardTimer);clearTable();stopBoard();arrive=null;
  if(reviewing&&s)return render(null,true);
  if(s)queueBot();
 }
 function replayMove(stopped=false,record=lastFilm){
- if(!record||!lesson||busy)return;
- clearTimeout(boardTimer);clearTimeout(aiTimer);cancelEffects();
+ if(!record||busy)return;
+ clearTimeout(boardTimer);clearTimeout(aiTimer);cancelEffects();clearTable();
  const current=lastFilm;
  const done=()=>{
    if(!s||current!==lastFilm)return;
-   if(!reviewing&&!watching()&&autoBoards){
+   if(!reviewing&&!watching()){
      boardTimer=setTimeout(()=>{
-       if(current!==lastFilm||modal.className||boardPlaying())return;
-       if(tip)previewBoard(s,tip,fast);else stopBoard();
-     },fast?2200:1450);
+       if(current!==lastFilm||modal.className||boardPlaying()||onScreenMove()!==record)return;
+       stopBoard();showChoiceTable();
+     },lesson?(fast?2200:1450):fast?1800:1150);
    }
    queueBot();
  };
  playBoard(record,{fast,onEnd:done,stopped});
+ if(modal.className)boardPaused(true);
  if(fast||stopped)done();
 }
 function stepBot(){
@@ -398,12 +468,12 @@ function stepBot(){
 function queueBot(){
  clearTimeout(aiTimer);
  if(!world||!s||!isBot()||busy||modal.className)return;
- if(lesson&&(!playThrough||document.hidden||boardPlaying()))return;
+ if(document.hidden||boardPlaying()||lesson&&!playThrough)return;
  const last=lesson?.rowan?.events.at(-1);
  const duration=last?Math.max(3600,(last.title.length+last.detail.length+last.why.length)*31):1450;
  aiTimer=setTimeout(stepBot,lesson?duration:fast?160:1500);
 }
-document.addEventListener('visibilitychange',()=>{if(lesson)queueBot()});
+document.addEventListener('visibilitychange',queueBot);
 function skipBot(){
  if(lesson)return;
  clearTimeout(aiTimer);
@@ -411,7 +481,7 @@ function skipBot(){
  for(let i=0;isBot()&&i<100;i++){
    const o=suggest(s);if(!o)break;s=act(s,o.id);
  }
- cancelEffects();persist();render();
+ lastFilm=null;cancelEffects();persist();render();
 }
 function select(o){
  if(!o||busy||isBot()||watching())return;
@@ -440,7 +510,8 @@ function menu(){
  open('Game menu',`<div class="menu">
    <p>${net?'Room '+esc(remote.room)+' · '+esc(s.players[seat()].name):(lesson?'Tutorial':'Local')+' autosave · Turn '+s.turn}</p>
    ${lesson?cmd('notes','Tutorial notebook','book','outline')+(s.phase!=='end'?cmd('toggleTips',lesson.paused?'Resume tips':'Pause tips',lesson.paused?'next':'pause','outline'):'')+cmd('askRestart','Restart tutorial','undo','outline'):''}
-   ${lesson?cmd('strategy','Paths to victory','star','outline')+cmd('autoBoards',autoBoards?'Stop opening boards automatically':'Open boards automatically','eye','outline'):''}
+   ${cmd('learn:all','Token guide','eye','outline')}${cmd(lesson?'strategy':'winning','Paths to victory','star','outline')}
+   ${cmd('autoBoards',followBoards()?'Stop opening boards automatically':'Open boards automatically','map','outline')}
    ${cmd('fast',fast?'Enable action animations':'Reduce motion',fast?'follow':'fast','outline')}
    ${cmd('board',boardMode?'Switch to 3D':'Switch to overhead board','map','outline')}
    ${cmd('log','Turn history','log','outline')}
@@ -456,16 +527,17 @@ function inspectSite(id){
    neutral[tile]?.[1]||(id==='Wellington'?'Sell your flock and deliver to a trading post.':'Start the next trail here.');
  const actions=myTurn()&&!watching()?opts.filter(o=>o.target===id&&!!o.sea===sea):[];
  open(sea?(town?.name||id.toUpperCase()):titleOf(s,id),
-   `<div class="detail">${sea?'':photo(h?.type||tile)}<p>${esc(text)}</p></div>${actions.map(o=>actionHTML(o)).join('')}`);
+   `<div class="detail">${sea?'':photo(h?.type||tile)}<p>${esc(text)}</p></div>${actions.map(o=>actionHTML(o)).join('')}
+    ${helpLink(sea?'ship':'rider')}${sea&&town?helpLink('port:'+town.id):h?helpLink('hazard'):b?.owner>=0?helpLink('building'):''}`);
 }
 function inspectCard(id){
  const actions=myTurn()&&!watching()?opts.filter(o=>o.card===id):[];
- open(cards[id]?.name||id,`<div class="detail">${photo(id)}<p>${esc(cardDetail(id))}</p></div>${actions.map(o=>actionHTML(o)).join('')}`);
+ open(cards[id]?.name||id,`<div class="detail">${photo(id)}<p>${esc(cardDetail(id))}</p></div>${actions.map(o=>actionHTML(o)).join('')}${helpLink('card:'+id)}${helpLink('hand')}`);
 }
 function undo(){
  cancelEffects();
  if(!history.length)return tell('No earlier decision in this session.');
- lastFilm=null;
+ lastFilm=null;clips=[];
  const prev=actor();
  const prior=history.pop();s=prior.state;
  if(lesson)lesson={...prior.lesson,paused:lesson.paused};
@@ -487,11 +559,12 @@ for(const event of ['pointerout','focusout'])document.addEventListener(event,e=>
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   if(modal.classList.contains('lock'))return;
-  if(modal.className)hide();else if(s)menu();
+  if(modal.className)dismiss();else if(s)menu();
  }
 });
 function showBook(chapter='turn'){
- open('Player handbook',handbook(chapter,s,s?seat():0),false,true);
+ if(modal.querySelector('.token-sheet,.strategy-sheet'))drill('Player handbook',handbook(chapter,s,s?seat():0),'handbook-sheet');
+ else open('Player handbook',handbook(chapter,s,s?seat():0),false,true);
  modal.querySelector('.sheet').classList.add('handbook-sheet');
  modal.querySelector('.sheet').classList.toggle('quiet',fast);
 }
@@ -507,21 +580,34 @@ function components(type,id){
  if(board){
    const recommended=board.querySelector('[data-offer="'+board.dataset.suggestion+'"]');
    if(recommended)highlightPiece(recommended,available);
-   const look=e=>{if(e.pointerType!=='touch'&&(!recommended||e.type==='focusin'))highlightPiece(e.target.closest('.pb-cell'),available)};
+   const look=e=>{
+     const item=e.target.closest('.pb-cell');
+     if(item&&e.pointerType!=='touch'&&(!recommended||e.type==='focusin')){
+       highlightPiece(item,available);
+       if(item.matches('.pb-selected'))decorateInspection(item);
+     }
+   };
    board.addEventListener('pointerover',look);board.addEventListener('focusin',look);
  }
+ enhanceComponents(sheet);
 }
 document.addEventListener('click',e=>{
  if(e.target.closest('.handbook-sheet')&&onBookClick(e.target))return;
- if(e.target.closest('.market-sheet')&&onMarketClick(e.target))return;
- if(e.target.closest('.shipping-sheet')&&onShippingClick(e.target))return;
+ if(e.target.closest('.market-sheet')&&onMarketClick(e.target))return decorateInspection(e.target.closest('[data-mk]'));
+ if(e.target.closest('.shipping-sheet')&&onShippingClick(e.target))return decorateInspection(e.target.closest('[data-sh-piece]'));
  if(e.target.closest('.station-sheet')&&onCollectionClick(e.target))return;
  const piece=e.target.closest('.pb-cell');
- if(piece)return highlightPiece(piece,opts,true);
- if(e.target===modal&&!modal.classList.contains('lock'))return hide();
+ if(piece){highlightPiece(piece,opts,true);return decorateInspection(piece)}
+ if(e.target===modal&&!modal.classList.contains('lock'))return leaveGuide();
  const el=e.target.closest('[data-do]');if(!el)return;
  const [k,...rest]=el.dataset.do.split(':'),id=rest.join(':');
- if(k==='close')return modal.querySelector('.vpAfter')?showStrategy():hide();
+ if(k==='close'||k==='guideBack'){
+   if(modal.querySelector('.vpAfter'))return showStrategy();
+   const pass=modal.classList.contains('lock')&&mode==='hotseat';
+   if(k==='guideBack')dismiss();else leaveGuide();
+   if(pass&&lastFilm&&liveBoards)replayMove();
+   return;
+ }
  if(k==='home')return home();
  if(k==='help'||k==='handbook')return showBook(id||'turn');
  if(k==='tutorial')return open('Learn to play',introduction(read('tutorial')));
@@ -534,6 +620,10 @@ document.addEventListener('click',e=>{
  if(!s)return;
  if(busy&&['pick','confirm','hint','undo','site','sea'].includes(k))return tell('Finishing travel…');
  switch(k){
+   case 'learn':return explain(id);
+   case 'winning':
+     return drill('Paths to victory',strategyView(s,null,{focus:id,seat:seat()}),'strategy-sheet');
+   case 'tableClose':return clearTable();
    case 'strategy':return showStrategy();
    case 'choosePath':
      if(!lesson||!['shepherd','shearer','builder','sailor','explorer','open'].includes(id))return;
@@ -542,10 +632,15 @@ document.addEventListener('click',e=>{
      if(watching()&&lastFilm&&autoBoards)replayMove(true);
      return;
    case 'autoBoards':
-     autoBoards=!autoBoards;write('autoBoards',autoBoards);hide();closeFilm();
-     if(autoBoards&&!lesson.paused){if(watching())replayMove(true);else if(tip)previewBoard(s,tip,fast)}
+     if(lesson){autoBoards=!autoBoards;write('autoBoards',autoBoards)}
+     else {liveBoards=!liveBoards;write('liveBoards',liveBoards)}
+     hide();closeFilm();
+     if(followBoards()&&!lesson?.paused){if(watching())replayMove(true);else showChoiceTable()}
      return;
-   case 'filmReplay':return replayMove(false,onScreenMove()||lastFilm);
+   case 'filmReplay':return replayMove(false,onScreenMove()||lastFilm||clips[0]);
+   case 'recent':
+     if(!clips[+id]||busy)return;
+     hide();return replayMove(false,clips[+id]);
    case 'reviewMove':{
      const clip=lesson?.rowan?.events[+id]?.replay;
      if(!clip||busy)return;
@@ -581,9 +676,13 @@ document.addEventListener('click',e=>{
      return;
    }
    case 'menu':return menu();
-   case 'fast':fast=!fast;write('fast',fast);cancelEffects();hide();closeFilm();return tell(fast?'Reduced motion enabled.':'Action animations enabled.');
+   case 'fast':fast=!fast;write('fast',fast);cancelEffects();hide();closeFilm();if(!busy)mapView();return tell(fast?'Reduced motion enabled.':'Action animations enabled.');
    case 'board':boardMode=!boardMode;write('board',boardMode);hide();createRenderer();return render();
-   case 'log':return open('Turn history',(lesson?.rowan?.events.length?cmd('recap','Review Rowan’s actions','eye','noteLine'):'')+'<ol class="events">'+s.log.slice().reverse().map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>');
+   case 'log':{
+     const replays=clips.length?`<details class="live-history"><summary>Replay recent transfers (${clips.length})</summary>
+       ${clips.map((clip,i)=>cmd('recent:'+i,esc(clip.before.players[clip.seat].name+' · '+clip.moves[0].label),'undo','noteLine')).join('')}</details>`:'';
+     return open('Turn history',replays+(lesson?.rowan?.events.length?cmd('recap','Review Rowan’s actions','eye','noteLine'):'')+'<ol class="events">'+s.log.slice().reverse().map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>');
+   }
    case 'markets':case 'shipping':case 'station':return components(k,id);
    case 'atlas':return open('Field guide',atlas(s),false,true);
    case 'card':return inspectCard(id);

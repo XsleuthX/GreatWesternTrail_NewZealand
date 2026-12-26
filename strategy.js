@@ -64,8 +64,8 @@ function nextTrack(p){
  const next=nextLevel(p.pathfinder);
  return next?label(next[0]-p.pathfinder,'step')+' to reach '+next[0]+' for '+next[1]+' VP total.':'You have 15 track VP. Each further step pays £1.';
 }
-function snapshot(s,id){
- const p=s.players[0],base=role(id),n=p.workers[base.job];
+function snapshot(s,id,seat=0){
+ const p=s.players[seat],base=role(id),n=p.workers[base.job];
  switch(id){
    case 'shepherd':{
      const market=s.sheepMarket;
@@ -83,7 +83,7 @@ function snapshot(s,id){
        'Find '+(5-value)+' more wool for a delivery. '+(n===1?'A second shearer lets two breeds contribute.':'Look for high wool on different breeds.')];
    }
    case 'builder':{
-     const sites=own(s,0);
+     const sites=own(s,seat);
      return [n+(n===1?' craftsman':' craftsmen')+' · '+sites.reduce((v,b)=>v+printed(b),0)+' building VP',
        n===1&&!sites.length?'Build a small stop at D for £2 or hire a craftsman to start with a bigger one.':
        'At D, budget £2 per new craftsman required. A fee on a busy fork can help pay for the next upgrade.'];
@@ -220,21 +220,24 @@ function picture(id){
  return `<svg class="vp-pic" viewBox="0 0 68 66" aria-hidden="true"><rect width="68" height="66" fill="#99cfd0"/><circle cx="16" cy="16" r="9" fill="#ffdb83"/><path d="m0 36 32-25 20 17 16-6v48H0" fill="#528477"/><path d="M18 22 32 11l10 9-10-3-3 4-3-1" fill="#fffce9"/><path d="M0 31q36 15 68 0v39H0" fill="#b1c870"/><path d="M0 54q28-13 68-4v19H0" fill="#709954"/>${piece}</svg>`;
 }
 
-export function strategyView(s,lesson){
+export function strategyView(s,lesson,reference=null){
  const playing=s.phase!=='end',late=s.marker>=6;
- return `<div class="vp-book"><p class="vp-intro">${playing?
+ const plans=Object.entries(ways);
+ if(reference)plans.sort(([a],[b])=>Number(b===reference.focus)-Number(a===reference.focus));
+ return `<div class="vp-book${reference?' vp-reference':''}"><p class="vp-intro">${reference?
+   'Compare scoring opportunities at your station. Open a plan to see how its pieces work together.':playing?
    late?'Time is short. Each full £5 left is worth 1 VP. Compare it with points you can earn this turn.':
    'Which opportunity would you like to follow? Each plan adds hints to real choices. You can combine plans and switch at any time.':
    'These five plans can work together. Look for the decisions that helped you score in more than one way.'}</p>
-   ${Object.entries(ways).map(([id,w])=>{
-    const active=id===lesson?.path,[status,next]=snapshot(s,id);
+   ${plans.map(([id,w])=>{
+    const active=id===(reference?.focus||lesson?.path),[status,next]=snapshot(s,id,reference?.seat);
     return `<section class="vp-plan${active?' following':''}">${picture(id)}
       <div><h3>${w.name}</h3><span class="vp-state">${esc(status)}</span>
       <div class="vp-example">${w.recipe} <b>★ ${w.reward}</b></div>
-      <details><summary>How it scores</summary><p>${w.lesson}</p>
-       ${milestones(s,lesson,id)}<p>Practice goals track what you’ve achieved. They give no extra points.</p></details>
+      <details${reference&&active?' open':''}><summary>How it scores</summary><p>${w.lesson}</p>
+       ${reference?'':milestones(s,lesson,id)+'<p>Practice goals track what you’ve achieved. They give no extra points.</p>'}</details>
       ${playing?`<p class="vp-next">${esc(next)}</p>`:''}</div>
-      ${playing?`<button data-do="choosePath:${id}" aria-pressed="${active}" aria-label="${active?'Keep':'Follow'} ${w.name}">${active?'✓ Following':'Follow'}</button>`:''}
+      ${reference?`<button data-do="learn:${w.job||'path'}">See token</button>`:playing?`<button data-do="choosePath:${id}" aria-pressed="${active}" aria-label="${active?'Keep':'Follow'} ${w.name}">${active?'✓ Following':'Follow'}</button>`:''}
     </section>`;
    }).join('')}
    <button class="vp-read" data-do="handbook:strategy">See illustrated examples →</button></div>`;
